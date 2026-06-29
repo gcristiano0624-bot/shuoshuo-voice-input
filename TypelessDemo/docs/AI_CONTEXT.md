@@ -1,6 +1,6 @@
 # AI Context
 
-Version: `v1.19` (build `20`)
+Version: `v1.20` (build `21`)
 
 ## Project Intent
 
@@ -25,11 +25,12 @@ Build an iOS AI voice input prototype now branded as "说说", inspired by Typel
 - Keyboard and main app recording controls share a prominent red `REC` language with timer, live waveform, pulse and stop affordance.
 - Settings now support JSON config import/export for ASR/LLM/Base URL/API Key/Doubao/MiMo settings.
 - Personal dictionary UI and shared storage are present.
-- Version is set to `1.19` (build `20`); `v1.19` is the intended next tag.
+- Version is set to `1.20` (build `21`); `v1.20` is the intended next tag.
 - This is an iOS source release; DMG packaging is not applicable.
 - v1.18 fixed the keyboard auto-open flow: `RecordingRequestTracker` timing bug (silent request drop), keyboard always polling after `extensionContext?.open()`, and `.requested` phase timeout allowing retry.
 - The requested flow now works when the app opens: keyboard mic tap → app opens → standby enabled → autoStart recording → suspend back to keyboard. Remaining unreliability is `extensionContext?.open()` not always bringing the app to the foreground.
 - v1.19 adds `VoiceSession` and `ReturnTargetResolver`; URL Scheme return is whitelist-based and no longer blindly opens fallback apps when the host is unknown.
+- v1.20 changes autoStart deep-link handling to request keyboard return before standby preparation completes, makes URL scheme return asynchronous, and removes the `suspend` fallback that sent users to the iOS Home Screen.
 
 ## Important Constraints
 
@@ -83,7 +84,7 @@ Do not assume remaining issues are simple UI bugs. The app-side standby and keyb
 
 ## Next Best Task
 
-Read `docs/KNOWN_ISSUES.md`, then validate build `1.19(20)` on device:
+Read `docs/KNOWN_ISSUES.md`, then validate build `1.20(21)` on device:
 
 - keyboard mic tap branch
 - `extensionContext.open` success/failure

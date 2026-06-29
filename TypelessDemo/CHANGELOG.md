@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## v1.20 - 2026-06-29
+
+### Fixed
+
+- 修复键盘 deep link 拉起说说后，必须等待音频待机准备完成才回跳的问题；autoStart 场景现在会先写入“回键盘后自动录音”标记并立即发起回跳。
+- 修复 URL scheme 回跳在主线程同步等待 `UIApplication.open` 回调的问题，避免误判微信打开失败。
+- 移除回跳失败后的 `suspend` 兜底，避免说说最小化后直接返回 iOS 桌面。
+
+### Changed
+
+- 回跳策略调整为优先使用 `VoiceSession`/已知 bundleId 映射出的白名单 URL scheme，再尝试 LSApplicationWorkspace。
+- 工程版本更新为 `1.20`，构建号更新为 `21`。
+
+### Verified
+
+- `AudioWriterRegressionTests` 通过。
+- `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -destination 'generic/platform=iOS Simulator' build -quiet` 通过。
+
 ## v1.19 - 2026-06-29
 
 ### Changed

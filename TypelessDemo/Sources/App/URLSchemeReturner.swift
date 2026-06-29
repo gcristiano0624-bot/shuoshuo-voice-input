@@ -15,26 +15,10 @@ enum URLSchemeReturner {
             ShuoshuoSharedStore.appendDebugLog("return scheme unavailable=\(url.absoluteString)")
             return false
         }
-        let opened = openURLSync(url)
-        if opened {
-            ShuoshuoSharedStore.appendDebugLog("return scheme opened=\(url.absoluteString) host=\(session?.candidateHost ?? "nil")")
-            return true
-        }
-        ShuoshuoSharedStore.appendDebugLog("return scheme failed=\(url.absoluteString) host=\(session?.candidateHost ?? "nil")")
-        return false
-    }
-
-    /// 同步等待 openURL 完成回调。
-    /// - Returns: iOS 是否成功切到目标 app。true = 切到了，false = 切失败。
-    private static func openURLSync(_ url: URL) -> Bool {
-        let semaphore = DispatchSemaphore(value: 0)
-        var opened: Bool = false
         UIApplication.shared.open(url, options: [:]) { success in
-            opened = success
-            semaphore.signal()
+            ShuoshuoSharedStore.appendDebugLog("return scheme completed=\(success) url=\(url.absoluteString) host=\(session?.candidateHost ?? "nil")")
         }
-        // 限时等待 0.4s。openURL 实际是毫秒级返回。
-        _ = semaphore.wait(timeout: .now() + 0.4)
-        return opened
+        ShuoshuoSharedStore.appendDebugLog("return scheme requested=\(url.absoluteString) host=\(session?.candidateHost ?? "nil")")
+        return true
     }
 }

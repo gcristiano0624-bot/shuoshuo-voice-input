@@ -39,6 +39,9 @@ enum AudioWriterRegressionTests {
         try voiceSessionCarriesCandidateHostForReturnResolver()
         try returnTargetResolverOnlyOpensWhitelistedCandidateHost()
         try urlSchemeReturnerDoesNotBlindlyOpenFallbackApps()
+        try urlSchemeReturnerDoesNotBlockMainThreadWaitingForOpenURL()
+        try autoStartDeepLinkRequestsImmediateReturnBeforeStandbyPrepared()
+        try failedReturnDoesNotMinimizeAppToDesktop()
         print("PASS: AudioWriterRegressionTests")
     }
 
@@ -616,6 +619,57 @@ enum AudioWriterRegressionTests {
         guard !source.contains("preferredReturnScheme"),
               !source.contains("fallbackSchemes") else {
             throw TestFailure("URLSchemeReturner 仍在无 session 命中时盲目打开 fallback app")
+        }
+    }
+
+    private static func urlSchemeReturnerDoesNotBlockMainThreadWaitingForOpenURL() throws {
+        let sourceRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(
+            contentsOf: sourceRoot.appendingPathComponent("Sources/App/URLSchemeReturner.swift"),
+            encoding: .utf8
+        )
+
+        guard source.contains("UIApplication.shared.open(url, options: [:])") else {
+            throw TestFailure("URLSchemeReturner 没有用 UIApplication.open 发起回跳")
+        }
+        guard !source.contains("DispatchSemaphore"),
+              !source.contains("semaphore.wait") else {
+            throw TestFailure("URLSchemeReturner 仍在主线程同步等待 openURL 回调，会误判失败并回桌面")
+        }
+    }
+
+    private static func autoStartDeepLinkRequestsImmediateReturnBeforeStandbyPrepared() throws {
+        let sourceRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(
+            contentsOf: sourceRoot.appendingPathComponent("Sources/Views/ContentView.swift"),
+            encoding: .utf8
+        )
+        guard source.contains("prepareImmediateKeyboardReturnForAutoStartIfNeeded()") else {
+            throw TestFailure("autoStart deep link 没有在待机准备前触发立即回跳")
+        }
+        guard let immediateReturn = source.range(of: "prepareImmediateKeyboardReturnForAutoStartIfNeeded()"),
+              let standbyPrepared = source.range(of: "standby prepared"),
+              immediateReturn.lowerBound < standbyPrepared.lowerBound else {
+            throw TestFailure("立即回跳仍排在 standby prepared 之后，用户会在说说停留几秒")
+        }
+    }
+
+    private static func failedReturnDoesNotMinimizeAppToDesktop() throws {
+        let sourceRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(
+            contentsOf: sourceRoot.appendingPathComponent("Sources/Views/ContentView.swift"),
+            encoding: .utf8
+        )
+
+        guard !source.contains("NSSelectorFromString(\"suspend\")"),
+              !source.contains("perform(selector)") else {
+            throw TestFailure("回跳失败时仍会 suspend 说说，导致返回 iOS 桌面")
         }
     }
 }

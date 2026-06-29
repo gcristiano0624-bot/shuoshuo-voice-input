@@ -1,17 +1,17 @@
-# 说说 v1.19 Release Notes
+# 说说 v1.20 Release Notes
 
 Release date: 2026-06-29
 
 ## Summary
 
-`v1.19` aligns the keyboard jump-back implementation with the researched technical plan: session-based launch, App Group handoff, whitelist-based return target resolution, and safer fallback behavior when the host app cannot be identified.
+`v1.20` fixes the second-stage jump-back behavior: the app no longer waits for standby preparation before returning, URL scheme return no longer blocks the main thread, and failed return no longer minimizes 说说 to the iOS Home Screen.
 
 Key changes:
 
-- **VoiceSession:** keyboard voice taps now create a session with `sessionId`, timestamp, trigger source, optional candidate host, locale, and selected text placeholder.
-- **ReturnTargetResolver:** URL Scheme return is driven by `VoiceSession.candidateHost` and a whitelist mapping.
-- **Safer fallback:** the app no longer blindly opens WeChat/QQ or other fallback apps when the host app is unknown.
-- **Deep link sessionId:** `shuoshuo://record?autoStart=1` now carries `sessionId`.
+- **Immediate return:** autoStart deep links now write the deferred recording flag and request return before standby preparation finishes.
+- **Async URL return:** `UIApplication.open` is no longer wrapped in a main-thread semaphore wait.
+- **No desktop fallback:** failed return no longer calls `suspend`, because that only returns to the iOS Home Screen.
+- **Resolver reuse:** return still uses `VoiceSession` and known bundle-id mappings before LSApplicationWorkspace fallback.
 
 ## Installation And Usage
 
@@ -24,7 +24,7 @@ For real microphone and keyboard extension testing, run on a physical iPhone.
 
 ## Build Verification
 
-Build `1.19(20)` verified by regression tests and simulator build.
+Build `1.20(21)` verified by regression tests and simulator build.
 
 ## Known Limitations
 

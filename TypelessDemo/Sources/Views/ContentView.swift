@@ -391,8 +391,9 @@ struct ContentView: View {
         shouldAutoStartRecording = autoStart
         voiceStandbyEnabled = true
         startVoiceStandby()
+        prepareImmediateKeyboardReturnForAutoStartIfNeeded()
         handoffMessage = autoStart
-            ? "正在准备语音待机。回到原输入框后会自动开始录音。"
+            ? "正在返回原输入框，回到 说说 键盘后会自动开始录音。"
             : "已开启语音待机。请回到原输入框，再点 说说 键盘麦克风开始说话。"
     }
 
@@ -426,6 +427,17 @@ struct ContentView: View {
             break
         }
     }
+
+    private func prepareImmediateKeyboardReturnForAutoStartIfNeeded() {
+        guard shouldAutoStartRecording, shouldReturnToHostAfterStandby else { return }
+        shouldAutoStartRecording = false
+        ShuoshuoSharedStore.appendDebugLog("standby autoStart immediate return requested")
+        ShuoshuoSharedStore.markKeyboardDeferredRecordingRequested()
+        ShuoshuoSharedStore.updateStatus(.standby, message: "正在返回原输入框。回到 说说 键盘后会自动开始录音。")
+        beginStandbyBackgroundTask()
+        returnToHostIfNeeded()
+    }
+
     private func startVoiceStandby() {
         guard !isStartingStandby, !vm.isRecording else { return }
         if standbyTimer != nil, vm.recorder.isStandbyReady {
@@ -485,7 +497,7 @@ struct ContentView: View {
                 ShuoshuoSharedStore.markKeyboardDeferredRecordingRequested()
                 ShuoshuoSharedStore.updateStatus(.standby, message: "语音待机已开启。回到输入框后会自动开始录音。")
                 returnToHostIfNeeded()
-            } else {
+            } else if shouldReturnToHostAfterStandby {
                 returnToHostIfNeeded()
             }
         }
@@ -573,40 +585,59 @@ struct ContentView: View {
         guard shouldReturnToHostAfterStandby else { return }
         shouldReturnToHostAfterStandby = false
 
-        // 路径 A：键盘扩展在拉起主 App 之前用 LSApplicationWorkspace 私用 API
-        // 抓到的前台宿主 app bundleId（键盘扩展里类经常拿不到，但万一拿到了就用）。
         let savedHost = ShuoshuoSharedStore.loadFreshHostBundleId()
         ShuoshuoSharedStore.clearHostBundleId()
+        let session = ShuoshuoSharedStore.loadVoiceSession()
 
+        // 路径 A：优先使用 VoiceSession.candidateHost 的公开 URL scheme。
+        // 这是微信输入框场景最接近系统允许边界的回跳方式。
+        if URLSchemeReturner.bringHostToFrontByScheme(session: session) {
+            return
+        }
+
+        // 路径 B：如果 session 没记录到候选宿主，但键盘扩展抓到了 bundleId，
+        // 先转换成白名单 scheme 再回跳，避免私用 API 误报成功却没有真正切回。
+        if let savedHost,
+           let hostKey = ReturnTargetResolver.hostKey(forBundleId: savedHost),
+           URLSchemeReturner.bringHostToFrontByScheme(session: sessionForReturn(hostKey: hostKey)) {
+            ShuoshuoSharedStore.appendDebugLog("return strategy=scheme-from-keyboard-bundle bundleId=\(savedHost)")
+            return
+        }
+
+        // 路径 C：键盘扩展在拉起主 App 之前用 LSApplicationWorkspace 私用 API
+        // 抓到的前台宿主 app bundleId（键盘扩展里类经常拿不到，但万一拿到了就用）。
         if let host = savedHost, HostAppReturner.bringToFront(bundleId: host) {
             ShuoshuoSharedStore.appendDebugLog("return strategy=lsworkspace-from-keyboard bundleId=\(host)")
             return
         }
 
-        // 路径 B：主 App 自己用 LSApplicationWorkspace 推断「前一个前台 app」。
+        // 路径 D：主 App 自己用 LSApplicationWorkspace 推断「前一个前台 app」。
         // 键盘扩展里类经常拿不到，主 App application 进程里稳定可用。
-        if let previousHost = HostAppReturner.previousForegroundHostBundleIds().first,
-           HostAppReturner.bringToFront(bundleId: previousHost) {
-            ShuoshuoSharedStore.appendDebugLog("return strategy=lsworkspace-from-main bundleId=\(previousHost)")
-            return
+        if let previousHost = HostAppReturner.previousForegroundHostBundleIds().first {
+            if let hostKey = ReturnTargetResolver.hostKey(forBundleId: previousHost),
+               URLSchemeReturner.bringHostToFrontByScheme(session: sessionForReturn(hostKey: hostKey)) {
+                ShuoshuoSharedStore.appendDebugLog("return strategy=scheme-from-main-bundle bundleId=\(previousHost)")
+                return
+            }
+            if HostAppReturner.bringToFront(bundleId: previousHost) {
+                ShuoshuoSharedStore.appendDebugLog("return strategy=lsworkspace-from-main bundleId=\(previousHost)")
+                return
+            }
         }
 
-        // 路径 C：用 VoiceSession.candidateHost 的白名单 URL scheme 拉回候选 app。
-        // 不命中白名单时不盲目打开其他 app，转入 fallback。
-        let session = ShuoshuoSharedStore.loadVoiceSession()
-        if URLSchemeReturner.bringHostToFrontByScheme(session: session) {
-            // 已经在 URLSchemeReturner 内部打了 "return scheme opened=<scheme>" 日志
-            return
-        }
+        // 不再兜底 suspend。suspend 只能把说说最小化，用户会回到桌面而不是微信输入框。
+        ShuoshuoSharedStore.appendDebugLog("return strategy=unavailable savedHost=\(savedHost ?? "nil") sessionHost=\(session?.candidateHost ?? "nil")")
+    }
 
-        // 兜底：传统的 perform("suspend") 私用 selector。
-        // 延后 0.7s（之前 0.35s），给 iOS 充分时间把 说说 标记为前台 app。
-        ShuoshuoSharedStore.appendDebugLog("return strategy=suspend savedHost=\(savedHost ?? "nil")")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-            let selector = NSSelectorFromString("suspend")
-            guard UIApplication.shared.responds(to: selector) else { return }
-            UIApplication.shared.perform(selector)
-        }
+    private func sessionForReturn(hostKey: String) -> VoiceSession {
+        VoiceSession(
+            sessionId: "return-\(hostKey)-\(Int(Date().timeIntervalSince1970))",
+            createdAt: Date().timeIntervalSince1970,
+            triggerSource: "app-return",
+            candidateHost: hostKey,
+            locale: nil,
+            selectedText: nil
+        )
     }
 }
 
