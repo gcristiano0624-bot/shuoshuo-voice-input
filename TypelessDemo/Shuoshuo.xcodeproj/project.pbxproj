@@ -17,6 +17,7 @@
 		2DE471EBCB4218E19D1F0D01 /* AppleTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92AF604F80598F869CAA110E /* AppleTranscriber.swift */; };
 		2E41C1894D162FD28733C1BE /* XiaomiMiMoASRTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B849171C92F1F2073533084 /* XiaomiMiMoASRTranscriber.swift */; };
 		2F81C2272919A4117E1D3DC5 /* KeyboardTextCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB82713CDB6660D65A77CEC5 /* KeyboardTextCommand.swift */; };
+		3DAC268E2027D99C14A5DD59 /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589F25C0A0F03E333C6A973B /* VoiceSession.swift */; };
 		435D731593F70AC035EF8D41 /* DeleteGestureStateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA11B61DC23DC4343137505 /* DeleteGestureStateMachine.swift */; };
 		4B1666803E443AF8A721CE57 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C73584DCA124DE1742A1DCBD /* AppSettings.swift */; };
 		4E3F537CEE9FDA2B5A58AC1A /* AudioStandbyRecoveryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58452D8B44DB94BFF713BA41 /* AudioStandbyRecoveryPolicy.swift */; };
@@ -51,6 +52,7 @@
 		DF77E6BE1D8EBD5AEC7FFFD0 /* HostAppReturner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6328CB1FD21EC5457F71A134 /* HostAppReturner.swift */; };
 		E19E46E7F3C32EDC38CB8D77 /* URLSchemeReturner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6746A9E7DB5D933376DE89A6 /* URLSchemeReturner.swift */; };
 		E9B2176AF80988881053C654 /* TypelessDemoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2BABA6B1D3251A188A12541 /* TypelessDemoApp.swift */; };
+		F323D0095E9907C4473E8137 /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589F25C0A0F03E333C6A973B /* VoiceSession.swift */; };
 		F522B8E96FF4530760B22037 /* RecordingRequestTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750363C701FE756C9A7FE962 /* RecordingRequestTracker.swift */; };
 		F540E953C74F0399A93BF45A /* InteractionFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B5A669B3762F97351E57D27 /* InteractionFeedback.swift */; };
 		FC0BA707B861313705083367 /* DictionaryManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81F5389D5D149248309AD4C /* DictionaryManagerView.swift */; };
@@ -98,6 +100,7 @@
 		50C784D2C198E008F7C08AB5 /* CloudASRTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudASRTranscriber.swift; sourceTree = "<group>"; };
 		51CAA0E276062E13543E86B2 /* UsageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageStore.swift; sourceTree = "<group>"; };
 		58452D8B44DB94BFF713BA41 /* AudioStandbyRecoveryPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioStandbyRecoveryPolicy.swift; sourceTree = "<group>"; };
+		589F25C0A0F03E333C6A973B /* VoiceSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSession.swift; sourceTree = "<group>"; };
 		5A3397F45B406DA87456FF36 /* OpenAICompatibleASRClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAICompatibleASRClient.swift; sourceTree = "<group>"; };
 		6328CB1FD21EC5457F71A134 /* HostAppReturner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostAppReturner.swift; sourceTree = "<group>"; };
 		6746A9E7DB5D933376DE89A6 /* URLSchemeReturner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLSchemeReturner.swift; sourceTree = "<group>"; };
@@ -267,6 +270,7 @@
 				E07C60B0D39F40194E1E8F56 /* PersonalDictionary.swift */,
 				750363C701FE756C9A7FE962 /* RecordingRequestTracker.swift */,
 				A3B438CACDE5648414C7B464 /* ShuoshuoSharedStore.swift */,
+				589F25C0A0F03E333C6A973B /* VoiceSession.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -409,6 +413,7 @@
 				E9B2176AF80988881053C654 /* TypelessDemoApp.swift in Sources */,
 				E19E46E7F3C32EDC38CB8D77 /* URLSchemeReturner.swift in Sources */,
 				89F2182BA67CC7FDCFE7E2C8 /* UsageStore.swift in Sources */,
+				F323D0095E9907C4473E8137 /* VoiceSession.swift in Sources */,
 				58071498187EC1D9151D9B04 /* WhisperKitTranscriber.swift in Sources */,
 				2E41C1894D162FD28733C1BE /* XiaomiMiMoASRTranscriber.swift in Sources */,
 			);
@@ -427,6 +432,7 @@
 				F522B8E96FF4530760B22037 /* RecordingRequestTracker.swift in Sources */,
 				4F427230C1CF90C2289D3987 /* ShuoshuoKeyboardView.swift in Sources */,
 				8462D185ABE09CB5F94249E8 /* ShuoshuoSharedStore.swift in Sources */,
+				3DAC268E2027D99C14A5DD59 /* VoiceSession.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -515,7 +521,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 20;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -528,7 +534,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.17;
+				MARKETING_VERSION = 1.19;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -616,7 +622,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 20;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -635,7 +641,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.17;
+				MARKETING_VERSION = 1.19;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

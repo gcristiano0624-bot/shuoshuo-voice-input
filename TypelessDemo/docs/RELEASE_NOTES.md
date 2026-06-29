@@ -1,23 +1,22 @@
-# 说说 v1.18 Release Notes
+# 说说 v1.19 Release Notes
 
-Release date: 2026-06-24
+Release date: 2026-06-29
 
 ## Summary
 
-`v1.18` fixes the keyboard-to-app auto-open and auto-record flow. When the user taps the microphone button on the keyboard while "免跳转语音待机" is not active, the app now reliably opens, enables standby, starts recording, and suspends back to the keyboard.
+`v1.19` aligns the keyboard jump-back implementation with the researched technical plan: session-based launch, App Group handoff, whitelist-based return target resolution, and safer fallback behavior when the host app cannot be identified.
 
-Key fixes:
+Key changes:
 
-- **RecordingRequestTracker timing bug:** The tracker's `beginSession()` was initialized with the same timestamp that `consumeStart()` later compared, causing `timestamp > handledStart` to be `false`. Now `startVoiceStandby()` directly detects fresh recording requests via `isFreshRecordingRequest()`.
-- **`extensionContext?.open()` unreliable success:** iOS often returns `success=true` but the app doesn't actually come to the foreground. The keyboard now always starts polling after the open attempt, regardless of the callback value.
-- **`.requested` phase blocking:** Previously, once the status was `.requested`, tapping the mic again was permanently blocked. Now it allows retry after 8 seconds.
-- **Project file references:** Three renamed files (`ShuoshuoKeyboardView`, `ShuoshuoSharedStore`, `ShuoshuoCloudPipeline`) now have correct references in `project.pbxproj`.
-- **Missing entitlements files:** `TypelessDemo.entitlements` and `TypelessKeyboard.entitlements` were created.
+- **VoiceSession:** keyboard voice taps now create a session with `sessionId`, timestamp, trigger source, optional candidate host, locale, and selected text placeholder.
+- **ReturnTargetResolver:** URL Scheme return is driven by `VoiceSession.candidateHost` and a whitelist mapping.
+- **Safer fallback:** the app no longer blindly opens WeChat/QQ or other fallback apps when the host app is unknown.
+- **Deep link sessionId:** `shuoshuo://record?autoStart=1` now carries `sessionId`.
 
 ## Installation And Usage
 
 ```bash
-xcodebuild -project TypelessDemo.xcodeproj -scheme TypelessDemo -destination 'generic/platform=iOS' -configuration Debug -allowProvisioningUpdates CODE_SIGN_STYLE=Automatic build
+xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -destination 'generic/platform=iOS' -configuration Debug -allowProvisioningUpdates CODE_SIGN_STYLE=Automatic build
 xcrun devicectl device install app --device <DEVICE_ID> <path-to-built-app>
 ```
 
@@ -25,10 +24,10 @@ For real microphone and keyboard extension testing, run on a physical iPhone.
 
 ## Build Verification
 
-Build `1.18(19)` verified on `HUGO's iPhone Pro Max`.
+Build `1.19(20)` verified by regression tests and simulator build.
 
 ## Known Limitations
 
 - iOS still does not guarantee that `extensionContext?.open()` actually brings the app to the foreground every time. The keyboard now polls and shows a fallback message if the app doesn't respond within ~5 seconds.
-- If the app fails to open automatically, the user can manually open "说说" — the persistent autoStart flag (10s window) will trigger recording when the app becomes active.
+- If the host app cannot be identified or is not whitelisted, the app enters fallback behavior instead of opening an unrelated app.
 - End-to-end latency (recording → ASR → LLM polish) is still being optimized.

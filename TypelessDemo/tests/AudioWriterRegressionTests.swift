@@ -36,6 +36,9 @@ enum AudioWriterRegressionTests {
         try keyboardClearsSystemInputAssistantGroups()
         try hostAppReturnerRejectsEmptyAndSystemBundleIds()
         try hostAppReturnerForegroundListNeverContainsSelfBundleId()
+        try voiceSessionCarriesCandidateHostForReturnResolver()
+        try returnTargetResolverOnlyOpensWhitelistedCandidateHost()
+        try urlSchemeReturnerDoesNotBlindlyOpenFallbackApps()
         print("PASS: AudioWriterRegressionTests")
     }
 
@@ -556,6 +559,63 @@ enum AudioWriterRegressionTests {
         // 系统进程前缀不能出现在结果里
         for bundleId in foreground where bundleId.hasPrefix("com.apple.") {
             throw TestFailure("前台 app 列表错误地包含系统进程 \(bundleId)")
+        }
+    }
+
+    private static func voiceSessionCarriesCandidateHostForReturnResolver() throws {
+        let session = VoiceSession(
+            sessionId: "session-1",
+            createdAt: 100,
+            triggerSource: "keyboard",
+            candidateHost: "weixin",
+            locale: "zh-Hans",
+            selectedText: nil
+        )
+        let encoded = try JSONEncoder().encode(session)
+        let decoded = try JSONDecoder().decode(VoiceSession.self, from: encoded)
+        guard decoded.sessionId == "session-1",
+              decoded.triggerSource == "keyboard",
+              decoded.candidateHost == "weixin",
+              decoded.locale == "zh-Hans" else {
+            throw TestFailure("VoiceSession 没有稳定携带 sessionId/candidateHost/locale")
+        }
+    }
+
+    private static func returnTargetResolverOnlyOpensWhitelistedCandidateHost() throws {
+        let resolver = ReturnTargetResolver(
+            knownTargets: [
+                KnownAppTarget(hostKey: "weixin", scheme: "weixin://"),
+                KnownAppTarget(hostKey: "qq", scheme: "mqq://")
+            ]
+        )
+        let weixin = VoiceSession(sessionId: "1", createdAt: 100, triggerSource: "keyboard", candidateHost: "weixin", locale: nil, selectedText: nil)
+        let unknown = VoiceSession(sessionId: "2", createdAt: 100, triggerSource: "keyboard", candidateHost: "notes", locale: nil, selectedText: nil)
+        let empty = VoiceSession(sessionId: "3", createdAt: 100, triggerSource: "keyboard", candidateHost: nil, locale: nil, selectedText: nil)
+
+        guard resolver.resolve(session: weixin)?.absoluteString == "weixin://" else {
+            throw TestFailure("ReturnTargetResolver 没有命中白名单 host")
+        }
+        guard resolver.resolve(session: unknown) == nil,
+              resolver.resolve(session: empty) == nil else {
+            throw TestFailure("ReturnTargetResolver 对未知 host 仍尝试回跳")
+        }
+    }
+
+    private static func urlSchemeReturnerDoesNotBlindlyOpenFallbackApps() throws {
+        let sourceRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(
+            contentsOf: sourceRoot.appendingPathComponent("Sources/App/URLSchemeReturner.swift"),
+            encoding: .utf8
+        )
+        guard source.contains("ReturnTargetResolver"),
+              source.contains("VoiceSession") else {
+            throw TestFailure("URLSchemeReturner 没有按 session/candidateHost 做白名单回跳")
+        }
+        guard !source.contains("preferredReturnScheme"),
+              !source.contains("fallbackSchemes") else {
+            throw TestFailure("URLSchemeReturner 仍在无 session 命中时盲目打开 fallback app")
         }
     }
 }

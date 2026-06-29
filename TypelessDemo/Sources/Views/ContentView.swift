@@ -591,10 +591,10 @@ struct ContentView: View {
             return
         }
 
-        // 路径 C：用 URL scheme 拉回候选 app。
-        // iOS 18+ 之后 perform("suspend") 行为已变（直接回桌面），所以这是新的可靠路径。
-        // 默认偏好 weixin://（中文用户最高频），失败再尝试 fallbackSchemes 列表。
-        if URLSchemeReturner.bringHostToFrontByScheme() {
+        // 路径 C：用 VoiceSession.candidateHost 的白名单 URL scheme 拉回候选 app。
+        // 不命中白名单时不盲目打开其他 app，转入 fallback。
+        let session = ShuoshuoSharedStore.loadVoiceSession()
+        if URLSchemeReturner.bringHostToFrontByScheme(session: session) {
             // 已经在 URLSchemeReturner 内部打了 "return scheme opened=<scheme>" 日志
             return
         }

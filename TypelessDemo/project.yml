@@ -9,8 +9,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "1.17"
-    CURRENT_PROJECT_VERSION: "18"
+    MARKETING_VERSION: "1.19"
+    CURRENT_PROJECT_VERSION: "20"
 
 # 若要启用生产级 WhisperKit 端侧转写，取消下方注释并重新运行 xcodegen：
 # packages:
@@ -31,8 +31,8 @@ targets:
       path: Sources/App/Info.generated.plist
       properties:
         CFBundleDisplayName: 说说
-        CFBundleShortVersionString: "1.17"
-        CFBundleVersion: "18"
+        CFBundleShortVersionString: "1.19"
+        CFBundleVersion: "20"
         CFBundleURLTypes:
           - CFBundleURLName: com.hugoguan.shuoshuo.record
             CFBundleURLSchemes:
@@ -77,8 +77,8 @@ targets:
       path: KeyboardExtension/Info.generated.plist
       properties:
         CFBundleDisplayName: 说说
-        CFBundleShortVersionString: "1.17"
-        CFBundleVersion: "18"
+        CFBundleShortVersionString: "1.19"
+        CFBundleVersion: "20"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController

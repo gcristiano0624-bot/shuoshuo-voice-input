@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v1.19 - 2026-06-29
+
+### Changed
+
+- 按最新跳转技术方案补齐 VoiceSession：键盘点击语音时生成 `sessionId`、`createdAt`、`triggerSource`、`candidateHost`、`locale` 并写入 App Group。
+- 新增 `ReturnTargetResolver` 和白名单 `KnownAppTarget`，URL Scheme 回跳只在 session 的 `candidateHost` 命中白名单时执行。
+- 移除 URL Scheme 回跳中的“微信优先 / fallbackSchemes 逐个尝试”盲目回跳逻辑，避免无法识别宿主时把用户错误带到其他 App。
+- 键盘 deep link 增加 `sessionId` 参数，便于后续串联 Live Activity、埋点和结果回传。
+- 工程版本更新为 `1.19`，构建号更新为 `20`。
+
+### Verified
+
+- `AudioWriterRegressionTests` 通过。
+- `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -destination 'generic/platform=iOS Simulator' build -quiet` 通过。
+
 ## v1.18 - 2026-06-24
 
 ### Fixed

@@ -147,18 +147,30 @@ final class KeyboardViewController: UIInputViewController {
         ShuoshuoSharedStore.appendDebugLog("keyboard open app phase=\(keyboardModel.status?.phase.rawValue ?? "nil") heartbeat=\(ShuoshuoSharedStore.standbyHeartbeatTimestamp()) autoStart=1")
         ShuoshuoSharedStore.updateStatus(.requested, message: "正在打开 说说 完成授权并开始录音。")
 
+        let hostBundleId = HostAppReturner.currentForegroundHostBundleIds().first
+        let candidateHost = hostBundleId.flatMap(ReturnTargetResolver.hostKey(forBundleId:))
+        let session = VoiceSession(
+            sessionId: UUID().uuidString,
+            createdAt: Date().timeIntervalSince1970,
+            triggerSource: "keyboard",
+            candidateHost: candidateHost,
+            locale: textDocumentProxy.documentInputMode?.primaryLanguage,
+            selectedText: nil
+        )
+        ShuoshuoSharedStore.saveVoiceSession(session)
+
         // 在拉起主 App 之前，先把当前前台宿主 app 的 bundleId 记下，
-        // 主 App 待机就绪后用 LSApplicationWorkspace 私用 API 把它拉回前台。
-        if let hostBundleId = HostAppReturner.currentForegroundHostBundleIds().first {
+        // 主 App 待机就绪后优先用 LSApplicationWorkspace 私用 API 把它拉回前台。
+        if let hostBundleId {
             ShuoshuoSharedStore.recordHostBundleId(hostBundleId)
-            ShuoshuoSharedStore.appendDebugLog("keyboard captured host bundleId=\(hostBundleId)")
+            ShuoshuoSharedStore.appendDebugLog("keyboard captured host bundleId=\(hostBundleId) candidateHost=\(candidateHost ?? "nil") sessionId=\(session.sessionId)")
         } else {
             ShuoshuoSharedStore.clearHostBundleId()
-            ShuoshuoSharedStore.appendDebugLog("keyboard captured host bundleId=<none>")
+            ShuoshuoSharedStore.appendDebugLog("keyboard captured host bundleId=<none> sessionId=\(session.sessionId)")
         }
 
         // autoStart=1 告诉主 App：起完待机后返回，真正录音等键盘重新出现在输入框后开始。
-        guard let url = URL(string: "shuoshuo://record?autoStart=1") else { return }
+        guard let url = URL(string: "shuoshuo://record?autoStart=1&sessionId=\(session.sessionId)") else { return }
         ShuoshuoSharedStore.appendDebugLog("keyboard request host app launch build=\(Self.bundleVersion) url=\(url.absoluteString)")
 
         // 先启动观察，再请求跳转。键盘扩展里的 open 回调不可靠，不能把兜底挂在回调之后。

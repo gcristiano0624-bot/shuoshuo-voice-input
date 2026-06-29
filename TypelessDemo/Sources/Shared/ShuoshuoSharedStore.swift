@@ -155,6 +155,7 @@ enum ShuoshuoSharedStore {
         // 键盘拉起主 App 之前记录的前台宿主 app bundleId，用于待机就绪后把用户拉回原 App。
         static let lastHostBundleId = "shared.lastHostBundleId"
         static let lastHostRecordedAt = "shared.lastHostRecordedAt"
+        static let currentVoiceSession = "voice.current.session"
     }
 
     static var defaults: UserDefaults? {
@@ -231,6 +232,36 @@ enum ShuoshuoSharedStore {
 
     static var isAvailable: Bool {
         defaults != nil
+    }
+
+    @discardableResult
+    static func saveVoiceSession(_ session: VoiceSession) -> Bool {
+        guard let defaults,
+              let data = try? JSONEncoder().encode(session) else {
+            return false
+        }
+        defaults.set(data, forKey: Keys.currentVoiceSession)
+        defaults.synchronize()
+        appendDebugLog("voice session saved id=\(session.sessionId) host=\(session.candidateHost ?? "nil")", defaults: defaults)
+        return true
+    }
+
+    static func loadVoiceSession(maxAge: TimeInterval = 300) -> VoiceSession? {
+        guard let defaults,
+              let data = defaults.data(forKey: Keys.currentVoiceSession),
+              let session = try? JSONDecoder().decode(VoiceSession.self, from: data),
+              Date().timeIntervalSince1970 - session.createdAt <= maxAge else {
+            return nil
+        }
+        return session
+    }
+
+    @discardableResult
+    static func clearVoiceSession() -> Bool {
+        guard let defaults else { return false }
+        defaults.removeObject(forKey: Keys.currentVoiceSession)
+        defaults.synchronize()
+        return true
     }
 
     @discardableResult
