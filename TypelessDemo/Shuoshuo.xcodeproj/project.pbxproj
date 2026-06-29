@@ -1,0 +1,684 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		076D9F24AD772863DC67F872 /* ShuoshuoCloudPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DA07EE6D031C93699C6FA1A /* ShuoshuoCloudPipeline.swift */; };
+		1549951399B86610ED8E48CF /* DeleteGestureStateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA11B61DC23DC4343137505 /* DeleteGestureStateMachine.swift */; };
+		17EBCFF2510A8B85ED1856AB /* AudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2B8B5F4987C1BFD1B2AFD62 /* AudioRecorder.swift */; };
+		190221FADE7E102721D6B367 /* RecoveryHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F2D272DBC33A5FE387A44DA /* RecoveryHistoryView.swift */; };
+		1BF9EC4851F025C7141CEDB5 /* StandbyKeepAliveAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7D42DDB4F41969EB9D1BB51 /* StandbyKeepAliveAudio.swift */; };
+		1C46CED3028632F22CE8CFE0 /* CloudASRTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C784D2C198E008F7C08AB5 /* CloudASRTranscriber.swift */; };
+		1C54A2A9B518A5928B22BDF4 /* RecordingControlBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA515B905DEFD4880C25DA6A /* RecordingControlBar.swift */; };
+		2DE471EBCB4218E19D1F0D01 /* AppleTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92AF604F80598F869CAA110E /* AppleTranscriber.swift */; };
+		2E41C1894D162FD28733C1BE /* XiaomiMiMoASRTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B849171C92F1F2073533084 /* XiaomiMiMoASRTranscriber.swift */; };
+		2F81C2272919A4117E1D3DC5 /* KeyboardTextCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB82713CDB6660D65A77CEC5 /* KeyboardTextCommand.swift */; };
+		435D731593F70AC035EF8D41 /* DeleteGestureStateMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA11B61DC23DC4343137505 /* DeleteGestureStateMachine.swift */; };
+		4B1666803E443AF8A721CE57 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C73584DCA124DE1742A1DCBD /* AppSettings.swift */; };
+		4E3F537CEE9FDA2B5A58AC1A /* AudioStandbyRecoveryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58452D8B44DB94BFF713BA41 /* AudioStandbyRecoveryPolicy.swift */; };
+		4E9B06AA3FCE8256A5BE63A3 /* PersonalDictionary.swift in Sources */ = {isa = PBXBuildFile; fileRef = E07C60B0D39F40194E1E8F56 /* PersonalDictionary.swift */; };
+		4F427230C1CF90C2289D3987 /* ShuoshuoKeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BE6F2B4F8458CE5D0CCEE7F /* ShuoshuoKeyboardView.swift */; };
+		52ACB006941C2D82D164D223 /* ShuoshuoKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CB4C751CD75258BD30DE2A73 /* ShuoshuoKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		56D686A6490EEAE31241A7D6 /* DictationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 232EE1D5C2BF060679491FEA /* DictationViewModel.swift */; };
+		58071498187EC1D9151D9B04 /* WhisperKitTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 165CA58F665F2DCB39C317F9 /* WhisperKitTranscriber.swift */; };
+		58FBCA454F219839473522C0 /* ShuoshuoSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3B438CACDE5648414C7B464 /* ShuoshuoSharedStore.swift */; };
+		5D38126CA16C0B76877AF961 /* InteractionFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B5A669B3762F97351E57D27 /* InteractionFeedback.swift */; };
+		602D8ED8504C8ACF3F0EB956 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A204D13A636B0B629448C478 /* StatsView.swift */; };
+		629D9FD47EDBFF922BBA583E /* CloudPolisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA58F1F554B4615A080D3E79 /* CloudPolisher.swift */; };
+		6ABD5F3A4169F1E8991EA168 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40F5EA72D58BA921794EE93B /* KeyboardViewController.swift */; };
+		7058587093DA67735F587D26 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A25CBBAD06CCF57845B8DF /* SettingsView.swift */; };
+		79433D5B2639CA18C97B8CF3 /* OpenAICompatibleASRClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A3397F45B406DA87456FF36 /* OpenAICompatibleASRClient.swift */; };
+		7B4D3E93294EF9A5DECBB450 /* DoubaoStreamingASRTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86BA94C1A416143A53261307 /* DoubaoStreamingASRTranscriber.swift */; };
+		80011EBF3C68DFDDD839EDC4 /* HostAppReturner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6328CB1FD21EC5457F71A134 /* HostAppReturner.swift */; };
+		826F71C37BF984BE8D2EFCFE /* OnDevicePolisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48091A55D35DF073EE2BFA84 /* OnDevicePolisher.swift */; };
+		8462D185ABE09CB5F94249E8 /* ShuoshuoSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3B438CACDE5648414C7B464 /* ShuoshuoSharedStore.swift */; };
+		87EA3787DA523CC84719BBB4 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25A47B61D013BA527DE2C769 /* Transcriber.swift */; };
+		89F2182BA67CC7FDCFE7E2C8 /* UsageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51CAA0E276062E13543E86B2 /* UsageStore.swift */; };
+		8CAC526963DBFE32EA14C969 /* OpenAICompatibleClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B56F510EA06750E93FA820 /* OpenAICompatibleClient.swift */; };
+		8EF98DDA505A510B6C65AA04 /* Polisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F226A22FD4708B0DB271751 /* Polisher.swift */; };
+		979270E079303A0D8E12F025 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 87710A86E7A70A31FEB3902C /* Assets.xcassets */; };
+		98609ACFEAAD60EA75856EBE /* PCM16AudioWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C577D70DDEF8F8DA0993E0 /* PCM16AudioWriter.swift */; };
+		A803459460A8445A92B1DE26 /* RecordingRequestTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750363C701FE756C9A7FE962 /* RecordingRequestTracker.swift */; };
+		C002903B41FA2BE8F2629E72 /* KeyboardTextCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB82713CDB6660D65A77CEC5 /* KeyboardTextCommand.swift */; };
+		C2E912AECA0687D4068D47D4 /* PersonalDictionary.swift in Sources */ = {isa = PBXBuildFile; fileRef = E07C60B0D39F40194E1E8F56 /* PersonalDictionary.swift */; };
+		C53616B5B5D6D05FC3B1872A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 136CE31857F22C9B36BC7BD3 /* ContentView.swift */; };
+		CC117A3422D448D1D73E91CD /* CloudModelConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 127143C720049E584CDDFF41 /* CloudModelConfig.swift */; };
+		D8D5C45A2054A45D8AA46DB9 /* DictationRecoveryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED02651FD07A63CE8293E2FB /* DictationRecoveryStore.swift */; };
+		DF77E6BE1D8EBD5AEC7FFFD0 /* HostAppReturner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6328CB1FD21EC5457F71A134 /* HostAppReturner.swift */; };
+		E19E46E7F3C32EDC38CB8D77 /* URLSchemeReturner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6746A9E7DB5D933376DE89A6 /* URLSchemeReturner.swift */; };
+		E9B2176AF80988881053C654 /* TypelessDemoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2BABA6B1D3251A188A12541 /* TypelessDemoApp.swift */; };
+		F522B8E96FF4530760B22037 /* RecordingRequestTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750363C701FE756C9A7FE962 /* RecordingRequestTracker.swift */; };
+		F540E953C74F0399A93BF45A /* InteractionFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B5A669B3762F97351E57D27 /* InteractionFeedback.swift */; };
+		FC0BA707B861313705083367 /* DictionaryManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81F5389D5D149248309AD4C /* DictionaryManagerView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1C205C0C3E9F8B670D4D2AD1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D8762E5F80D45941B4870967 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6FDF695F2D561CAE9E85BEB0;
+			remoteInfo = ShuoshuoKeyboard;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		9790567C8894E64C37168E7E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				52ACB006941C2D82D164D223 /* ShuoshuoKeyboard.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		04B56F510EA06750E93FA820 /* OpenAICompatibleClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAICompatibleClient.swift; sourceTree = "<group>"; };
+		0CF36B8DE143E7343C49E572 /* TypelessDemo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TypelessDemo.entitlements; sourceTree = "<group>"; };
+		0F226A22FD4708B0DB271751 /* Polisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Polisher.swift; sourceTree = "<group>"; };
+		127143C720049E584CDDFF41 /* CloudModelConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudModelConfig.swift; sourceTree = "<group>"; };
+		136CE31857F22C9B36BC7BD3 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		165CA58F665F2DCB39C317F9 /* WhisperKitTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperKitTranscriber.swift; sourceTree = "<group>"; };
+		1F2D272DBC33A5FE387A44DA /* RecoveryHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryHistoryView.swift; sourceTree = "<group>"; };
+		232EE1D5C2BF060679491FEA /* DictationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationViewModel.swift; sourceTree = "<group>"; };
+		25A47B61D013BA527DE2C769 /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
+		2DA07EE6D031C93699C6FA1A /* ShuoshuoCloudPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShuoshuoCloudPipeline.swift; sourceTree = "<group>"; };
+		40F5EA72D58BA921794EE93B /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
+		418CBECB7B355D3B747B28B9 /* TypelessKeyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TypelessKeyboard.entitlements; sourceTree = "<group>"; };
+		48091A55D35DF073EE2BFA84 /* OnDevicePolisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDevicePolisher.swift; sourceTree = "<group>"; };
+		4D1FF53D6ECE3ED874C3B015 /* ShuoshuoKeyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShuoshuoKeyboard.entitlements; sourceTree = "<group>"; };
+		50C784D2C198E008F7C08AB5 /* CloudASRTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudASRTranscriber.swift; sourceTree = "<group>"; };
+		51CAA0E276062E13543E86B2 /* UsageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageStore.swift; sourceTree = "<group>"; };
+		58452D8B44DB94BFF713BA41 /* AudioStandbyRecoveryPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioStandbyRecoveryPolicy.swift; sourceTree = "<group>"; };
+		5A3397F45B406DA87456FF36 /* OpenAICompatibleASRClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAICompatibleASRClient.swift; sourceTree = "<group>"; };
+		6328CB1FD21EC5457F71A134 /* HostAppReturner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostAppReturner.swift; sourceTree = "<group>"; };
+		6746A9E7DB5D933376DE89A6 /* URLSchemeReturner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLSchemeReturner.swift; sourceTree = "<group>"; };
+		750363C701FE756C9A7FE962 /* RecordingRequestTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingRequestTracker.swift; sourceTree = "<group>"; };
+		7BE6F2B4F8458CE5D0CCEE7F /* ShuoshuoKeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShuoshuoKeyboardView.swift; sourceTree = "<group>"; };
+		80C577D70DDEF8F8DA0993E0 /* PCM16AudioWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCM16AudioWriter.swift; sourceTree = "<group>"; };
+		85CBBC86511C611CD98E2029 /* Info.generated.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.generated.plist; sourceTree = "<group>"; };
+		86BA94C1A416143A53261307 /* DoubaoStreamingASRTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubaoStreamingASRTranscriber.swift; sourceTree = "<group>"; };
+		87710A86E7A70A31FEB3902C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		881D7E9AEB3B9A61AFBD8914 /* Info.generated.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.generated.plist; sourceTree = "<group>"; };
+		89A264F16CADD8B04C8D7DD8 /* Shuoshuo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Shuoshuo.entitlements; sourceTree = "<group>"; };
+		8B849171C92F1F2073533084 /* XiaomiMiMoASRTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaomiMiMoASRTranscriber.swift; sourceTree = "<group>"; };
+		92AF604F80598F869CAA110E /* AppleTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTranscriber.swift; sourceTree = "<group>"; };
+		9B5A669B3762F97351E57D27 /* InteractionFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractionFeedback.swift; sourceTree = "<group>"; };
+		A0FA447EAE1D6630C042287D /* Shuoshuo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Shuoshuo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A204D13A636B0B629448C478 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
+		A3B438CACDE5648414C7B464 /* ShuoshuoSharedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShuoshuoSharedStore.swift; sourceTree = "<group>"; };
+		AA58F1F554B4615A080D3E79 /* CloudPolisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudPolisher.swift; sourceTree = "<group>"; };
+		AAA11B61DC23DC4343137505 /* DeleteGestureStateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteGestureStateMachine.swift; sourceTree = "<group>"; };
+		C2BABA6B1D3251A188A12541 /* TypelessDemoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypelessDemoApp.swift; sourceTree = "<group>"; };
+		C73584DCA124DE1742A1DCBD /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		CB4C751CD75258BD30DE2A73 /* ShuoshuoKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShuoshuoKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0A25CBBAD06CCF57845B8DF /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		D2B8B5F4987C1BFD1B2AFD62 /* AudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRecorder.swift; sourceTree = "<group>"; };
+		DA515B905DEFD4880C25DA6A /* RecordingControlBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingControlBar.swift; sourceTree = "<group>"; };
+		DB82713CDB6660D65A77CEC5 /* KeyboardTextCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTextCommand.swift; sourceTree = "<group>"; };
+		E07C60B0D39F40194E1E8F56 /* PersonalDictionary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalDictionary.swift; sourceTree = "<group>"; };
+		E81F5389D5D149248309AD4C /* DictionaryManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryManagerView.swift; sourceTree = "<group>"; };
+		ED02651FD07A63CE8293E2FB /* DictationRecoveryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationRecoveryStore.swift; sourceTree = "<group>"; };
+		F7D42DDB4F41969EB9D1BB51 /* StandbyKeepAliveAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandbyKeepAliveAudio.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0300303495CEAD44AAB32518 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A0FA447EAE1D6630C042287D /* Shuoshuo.app */,
+				CB4C751CD75258BD30DE2A73 /* ShuoshuoKeyboard.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		127D7C22651840084F5AD046 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				C73584DCA124DE1742A1DCBD /* AppSettings.swift */,
+				87710A86E7A70A31FEB3902C /* Assets.xcassets */,
+				232EE1D5C2BF060679491FEA /* DictationViewModel.swift */,
+				881D7E9AEB3B9A61AFBD8914 /* Info.generated.plist */,
+				89A264F16CADD8B04C8D7DD8 /* Shuoshuo.entitlements */,
+				0CF36B8DE143E7343C49E572 /* TypelessDemo.entitlements */,
+				C2BABA6B1D3251A188A12541 /* TypelessDemoApp.swift */,
+				6746A9E7DB5D933376DE89A6 /* URLSchemeReturner.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		29525C1770E0F137F565ED39 /* Stats */ = {
+			isa = PBXGroup;
+			children = (
+				51CAA0E276062E13543E86B2 /* UsageStore.swift */,
+			);
+			path = Stats;
+			sourceTree = "<group>";
+		};
+		3D732FF4CE7FFE89294C0507 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				D2B8B5F4987C1BFD1B2AFD62 /* AudioRecorder.swift */,
+				58452D8B44DB94BFF713BA41 /* AudioStandbyRecoveryPolicy.swift */,
+				80C577D70DDEF8F8DA0993E0 /* PCM16AudioWriter.swift */,
+				F7D42DDB4F41969EB9D1BB51 /* StandbyKeepAliveAudio.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		508C2ECA4C20E60F8809C6C4 /* Cloud */ = {
+			isa = PBXGroup;
+			children = (
+				127143C720049E584CDDFF41 /* CloudModelConfig.swift */,
+				5A3397F45B406DA87456FF36 /* OpenAICompatibleASRClient.swift */,
+				04B56F510EA06750E93FA820 /* OpenAICompatibleClient.swift */,
+				2DA07EE6D031C93699C6FA1A /* ShuoshuoCloudPipeline.swift */,
+			);
+			path = Cloud;
+			sourceTree = "<group>";
+		};
+		611557E7434321A0D66FEE22 /* Polish */ = {
+			isa = PBXGroup;
+			children = (
+				AA58F1F554B4615A080D3E79 /* CloudPolisher.swift */,
+				48091A55D35DF073EE2BFA84 /* OnDevicePolisher.swift */,
+				0F226A22FD4708B0DB271751 /* Polisher.swift */,
+			);
+			path = Polish;
+			sourceTree = "<group>";
+		};
+		7C3AF7EFE3B4AB085CC728DC /* Transcribe */ = {
+			isa = PBXGroup;
+			children = (
+				92AF604F80598F869CAA110E /* AppleTranscriber.swift */,
+				50C784D2C198E008F7C08AB5 /* CloudASRTranscriber.swift */,
+				86BA94C1A416143A53261307 /* DoubaoStreamingASRTranscriber.swift */,
+				25A47B61D013BA527DE2C769 /* Transcriber.swift */,
+				165CA58F665F2DCB39C317F9 /* WhisperKitTranscriber.swift */,
+				8B849171C92F1F2073533084 /* XiaomiMiMoASRTranscriber.swift */,
+			);
+			path = Transcribe;
+			sourceTree = "<group>";
+		};
+		884631ACC81FF463B70DC5A6 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				127D7C22651840084F5AD046 /* App */,
+				3D732FF4CE7FFE89294C0507 /* Audio */,
+				508C2ECA4C20E60F8809C6C4 /* Cloud */,
+				611557E7434321A0D66FEE22 /* Polish */,
+				A24A3B731402AFFE47B2ABC4 /* Recovery */,
+				A85B0E263EC669EB037A499B /* Shared */,
+				29525C1770E0F137F565ED39 /* Stats */,
+				7C3AF7EFE3B4AB085CC728DC /* Transcribe */,
+				93EF8DE37196DF7D00D41F23 /* Views */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		93EF8DE37196DF7D00D41F23 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				136CE31857F22C9B36BC7BD3 /* ContentView.swift */,
+				E81F5389D5D149248309AD4C /* DictionaryManagerView.swift */,
+				DA515B905DEFD4880C25DA6A /* RecordingControlBar.swift */,
+				1F2D272DBC33A5FE387A44DA /* RecoveryHistoryView.swift */,
+				D0A25CBBAD06CCF57845B8DF /* SettingsView.swift */,
+				A204D13A636B0B629448C478 /* StatsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A24A3B731402AFFE47B2ABC4 /* Recovery */ = {
+			isa = PBXGroup;
+			children = (
+				ED02651FD07A63CE8293E2FB /* DictationRecoveryStore.swift */,
+			);
+			path = Recovery;
+			sourceTree = "<group>";
+		};
+		A5CEDDFD4543FFD687BBF27F /* KeyboardExtension */ = {
+			isa = PBXGroup;
+			children = (
+				85CBBC86511C611CD98E2029 /* Info.generated.plist */,
+				40F5EA72D58BA921794EE93B /* KeyboardViewController.swift */,
+				4D1FF53D6ECE3ED874C3B015 /* ShuoshuoKeyboard.entitlements */,
+				7BE6F2B4F8458CE5D0CCEE7F /* ShuoshuoKeyboardView.swift */,
+				418CBECB7B355D3B747B28B9 /* TypelessKeyboard.entitlements */,
+			);
+			path = KeyboardExtension;
+			sourceTree = "<group>";
+		};
+		A85B0E263EC669EB037A499B /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				AAA11B61DC23DC4343137505 /* DeleteGestureStateMachine.swift */,
+				6328CB1FD21EC5457F71A134 /* HostAppReturner.swift */,
+				9B5A669B3762F97351E57D27 /* InteractionFeedback.swift */,
+				DB82713CDB6660D65A77CEC5 /* KeyboardTextCommand.swift */,
+				E07C60B0D39F40194E1E8F56 /* PersonalDictionary.swift */,
+				750363C701FE756C9A7FE962 /* RecordingRequestTracker.swift */,
+				A3B438CACDE5648414C7B464 /* ShuoshuoSharedStore.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		BEE095428837FFFB88B59DE4 = {
+			isa = PBXGroup;
+			children = (
+				A5CEDDFD4543FFD687BBF27F /* KeyboardExtension */,
+				884631ACC81FF463B70DC5A6 /* Sources */,
+				0300303495CEAD44AAB32518 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6FDF695F2D561CAE9E85BEB0 /* ShuoshuoKeyboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0CD2013D99014DB955BBC8A /* Build configuration list for PBXNativeTarget "ShuoshuoKeyboard" */;
+			buildPhases = (
+				9ED6372CBE247DC426C471AD /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShuoshuoKeyboard;
+			packageProductDependencies = (
+			);
+			productName = ShuoshuoKeyboard;
+			productReference = CB4C751CD75258BD30DE2A73 /* ShuoshuoKeyboard.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E536F9325D18BD59E8B8C1B2 /* Shuoshuo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E1D46BA5BFC5E6DB8EAA98E /* Build configuration list for PBXNativeTarget "Shuoshuo" */;
+			buildPhases = (
+				2BC2071C19EE890F9B3ADF56 /* Sources */,
+				5F88979003DBD6A043B9A532 /* Resources */,
+				9790567C8894E64C37168E7E /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B0C276D7BB9A6A2245F795B2 /* PBXTargetDependency */,
+			);
+			name = Shuoshuo;
+			packageProductDependencies = (
+			);
+			productName = Shuoshuo;
+			productReference = A0FA447EAE1D6630C042287D /* Shuoshuo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D8762E5F80D45941B4870967 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					6FDF695F2D561CAE9E85BEB0 = {
+						DevelopmentTeam = 9U9ZZ34532;
+						ProvisioningStyle = Automatic;
+					};
+					E536F9325D18BD59E8B8C1B2 = {
+						DevelopmentTeam = 9U9ZZ34532;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 70BE7B1806AE002B26A458F8 /* Build configuration list for PBXProject "Shuoshuo" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = BEE095428837FFFB88B59DE4;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0300303495CEAD44AAB32518 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E536F9325D18BD59E8B8C1B2 /* Shuoshuo */,
+				6FDF695F2D561CAE9E85BEB0 /* ShuoshuoKeyboard */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5F88979003DBD6A043B9A532 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				979270E079303A0D8E12F025 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2BC2071C19EE890F9B3ADF56 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4B1666803E443AF8A721CE57 /* AppSettings.swift in Sources */,
+				2DE471EBCB4218E19D1F0D01 /* AppleTranscriber.swift in Sources */,
+				17EBCFF2510A8B85ED1856AB /* AudioRecorder.swift in Sources */,
+				4E3F537CEE9FDA2B5A58AC1A /* AudioStandbyRecoveryPolicy.swift in Sources */,
+				1C46CED3028632F22CE8CFE0 /* CloudASRTranscriber.swift in Sources */,
+				CC117A3422D448D1D73E91CD /* CloudModelConfig.swift in Sources */,
+				629D9FD47EDBFF922BBA583E /* CloudPolisher.swift in Sources */,
+				C53616B5B5D6D05FC3B1872A /* ContentView.swift in Sources */,
+				435D731593F70AC035EF8D41 /* DeleteGestureStateMachine.swift in Sources */,
+				D8D5C45A2054A45D8AA46DB9 /* DictationRecoveryStore.swift in Sources */,
+				56D686A6490EEAE31241A7D6 /* DictationViewModel.swift in Sources */,
+				FC0BA707B861313705083367 /* DictionaryManagerView.swift in Sources */,
+				7B4D3E93294EF9A5DECBB450 /* DoubaoStreamingASRTranscriber.swift in Sources */,
+				DF77E6BE1D8EBD5AEC7FFFD0 /* HostAppReturner.swift in Sources */,
+				F540E953C74F0399A93BF45A /* InteractionFeedback.swift in Sources */,
+				C002903B41FA2BE8F2629E72 /* KeyboardTextCommand.swift in Sources */,
+				826F71C37BF984BE8D2EFCFE /* OnDevicePolisher.swift in Sources */,
+				79433D5B2639CA18C97B8CF3 /* OpenAICompatibleASRClient.swift in Sources */,
+				8CAC526963DBFE32EA14C969 /* OpenAICompatibleClient.swift in Sources */,
+				98609ACFEAAD60EA75856EBE /* PCM16AudioWriter.swift in Sources */,
+				C2E912AECA0687D4068D47D4 /* PersonalDictionary.swift in Sources */,
+				8EF98DDA505A510B6C65AA04 /* Polisher.swift in Sources */,
+				1C54A2A9B518A5928B22BDF4 /* RecordingControlBar.swift in Sources */,
+				A803459460A8445A92B1DE26 /* RecordingRequestTracker.swift in Sources */,
+				190221FADE7E102721D6B367 /* RecoveryHistoryView.swift in Sources */,
+				7058587093DA67735F587D26 /* SettingsView.swift in Sources */,
+				076D9F24AD772863DC67F872 /* ShuoshuoCloudPipeline.swift in Sources */,
+				58FBCA454F219839473522C0 /* ShuoshuoSharedStore.swift in Sources */,
+				1BF9EC4851F025C7141CEDB5 /* StandbyKeepAliveAudio.swift in Sources */,
+				602D8ED8504C8ACF3F0EB956 /* StatsView.swift in Sources */,
+				87EA3787DA523CC84719BBB4 /* Transcriber.swift in Sources */,
+				E9B2176AF80988881053C654 /* TypelessDemoApp.swift in Sources */,
+				E19E46E7F3C32EDC38CB8D77 /* URLSchemeReturner.swift in Sources */,
+				89F2182BA67CC7FDCFE7E2C8 /* UsageStore.swift in Sources */,
+				58071498187EC1D9151D9B04 /* WhisperKitTranscriber.swift in Sources */,
+				2E41C1894D162FD28733C1BE /* XiaomiMiMoASRTranscriber.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9ED6372CBE247DC426C471AD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1549951399B86610ED8E48CF /* DeleteGestureStateMachine.swift in Sources */,
+				80011EBF3C68DFDDD839EDC4 /* HostAppReturner.swift in Sources */,
+				5D38126CA16C0B76877AF961 /* InteractionFeedback.swift in Sources */,
+				2F81C2272919A4117E1D3DC5 /* KeyboardTextCommand.swift in Sources */,
+				6ABD5F3A4169F1E8991EA168 /* KeyboardViewController.swift in Sources */,
+				4E9B06AA3FCE8256A5BE63A3 /* PersonalDictionary.swift in Sources */,
+				F522B8E96FF4530760B22037 /* RecordingRequestTracker.swift in Sources */,
+				4F427230C1CF90C2289D3987 /* ShuoshuoKeyboardView.swift in Sources */,
+				8462D185ABE09CB5F94249E8 /* ShuoshuoSharedStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B0C276D7BB9A6A2245F795B2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6FDF695F2D561CAE9E85BEB0 /* ShuoshuoKeyboard */;
+			targetProxy = 1C205C0C3E9F8B670D4D2AD1 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0932E8EECBE69AC8C0E3619D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = KeyboardExtension/ShuoshuoKeyboard.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9U9ZZ34532;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KeyboardExtension/Info.generated.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hugoguan.shuoshuo.keyboard;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		09D7E083961BA9A89B16722A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = KeyboardExtension/ShuoshuoKeyboard.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9U9ZZ34532;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KeyboardExtension/Info.generated.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hugoguan.shuoshuo.keyboard;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		41A19A1126C84CF5F6082DA4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 18;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.17;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		6B95059F21D9567F21249DB5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sources/App/Shuoshuo.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9U9ZZ34532;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Sources/App/Info.generated.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hugoguan.shuoshuo;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BA7F218406B41B65B48F6F68 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sources/App/Shuoshuo.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9U9ZZ34532;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Sources/App/Info.generated.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hugoguan.shuoshuo;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D8123C5F01F35102662C2418 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 18;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.17;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4E1D46BA5BFC5E6DB8EAA98E /* Build configuration list for PBXNativeTarget "Shuoshuo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6B95059F21D9567F21249DB5 /* Debug */,
+				BA7F218406B41B65B48F6F68 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		70BE7B1806AE002B26A458F8 /* Build configuration list for PBXProject "Shuoshuo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D8123C5F01F35102662C2418 /* Debug */,
+				41A19A1126C84CF5F6082DA4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B0CD2013D99014DB955BBC8A /* Build configuration list for PBXNativeTarget "ShuoshuoKeyboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				09D7E083961BA9A89B16722A /* Debug */,
+				0932E8EECBE69AC8C0E3619D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D8762E5F80D45941B4870967 /* Project object */;
+}

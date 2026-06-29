@@ -1,0 +1,14 @@
+.DS_Store
+DerivedData/
+build/
+dist/
+*.xcuserstate
+*.xcuserdata/
+*.moved-aside
+*.ipa
+*.dSYM
+*.dmg
+*.env
+*.env.*
+xcuserdata/
+UserInterfaceState.xcuserstate
