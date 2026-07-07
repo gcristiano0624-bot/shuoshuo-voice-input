@@ -1,8 +1,8 @@
 # Known Issues And Handoff
 
-Last updated: 2026-06-24 (`v1.18`)
+Last updated: 2026-07-07 (`v1.34`)
 
-This document is the handoff point for the next debugging agent. It records the current product gap honestly: the project implements app-side standby setup and deferred keyboard recording, but iOS still may not automatically return from the main app to the exact previous host input field.
+This document is the handoff point for the next debugging agent. It records the current product gap honestly: the project now performs session-based launch, immediate return request, and deferred keyboard recording, but iOS still does not guarantee an automatic return to the exact previous host input field.
 
 ## Primary Unresolved Issue
 
@@ -24,10 +24,11 @@ Current behavior:
 
 - The keyboard can attempt to open the main app through `shuoshuo://record?autoStart=1`.
 - The main app can enable "免跳转语音待机".
-- The keyboard and main app communicate through App Group timestamps.
-- The main app now defers recording to the keyboard with `keyboardDeferredRecordingRequestedAt`; it should not start recording while still in the foreground.
+- The keyboard and main app communicate through App Group timestamps plus `VoiceSession`, including optional host PID.
+- The main app now writes `keyboardDeferredRecordingRequestedAt` immediately for autoStart flows; it should not start recording while still in the foreground.
+- The main app now requests return before standby preparation completes instead of waiting several seconds in the foreground.
 - The keyboard can auto-insert once a finished result is available and the keyboard is active again.
-- The system-level automatic return to the previous host input field is not reliable and should be treated as the remaining unsolved piece.
+- The system-level automatic return to the previous host input field is still not reliable and should be treated as the remaining unsolved piece. v1.34 adds PID-based return attempts; the next device log should confirm whether PID resolution succeeds on the target iOS build.
 
 ## Current Implementation Shape
 
@@ -37,20 +38,34 @@ Relevant files:
   - `openMainAppForRecording()`
   - `extensionContext?.open(url)`
   - responder-chain `openURL:` fallback
+  - runtime host PID diagnostics
+- `Sources/Shared/HostAppReturner.swift`
+  - `bundleIdentifier(forProcessId:)`
+  - `bringToFront(bundleId:)`
+  - system-navigation fallback
   - `autoInsertIfNeeded()`
 - `KeyboardExtension/ShuoshuoKeyboardView.swift`
   - status-driven mic UI
   - no manual insert/copy buttons in the keyboard result card
 - `Sources/Views/ContentView.swift`
   - `handleDeepLink(_:)`
+  - `prepareImmediateKeyboardReturnForAutoStartIfNeeded()`
   - `startVoiceStandby()`
+  - `returnToHostIfNeeded()`
   - `handleStandbyRequests()`
 - `Sources/Shared/ShuoshuoSharedStore.swift`
   - `standbyRequestAt`
   - `recordingRequestAt`
   - `recordingStopRequestAt`
+  - `currentVoiceSession`
   - `insertedResultAt`
   - shared `phase` and `statusMessage`
+- `Sources/Shared/VoiceSession.swift`
+  - `VoiceSession`
+  - `ReturnTargetResolver`
+- `Sources/App/URLSchemeReturner.swift`
+  - whitelist-based return URL resolution
+  - asynchronous `UIApplication.open`
 - `Sources/Audio/AudioRecorder.swift` / `PCM16AudioWriter.swift`
   - hardware-format `AVAudioEngine` tap with synchronous 16kHz mono PCM conversion and WAV writing
 
@@ -80,6 +95,8 @@ Relevant files:
 15. Build 18 (v1.18) fixed RecordingRequestTracker timing bug: `beginSession` used the same timestamp as `consumeStart`, silently dropping fresh requests. Now `startVoiceStandby` directly detects fresh requests via `isFreshRecordingRequest()`.
 16. Build 18 also fixed keyboard polling: now always polls after `extensionContext?.open()` regardless of `success` value, because iOS often returns `success=true` but the app doesn't actually come to the foreground.
 17. Build 18 allows re-tapping mic after 8s timeout in `.requested` phase, and corrected pbxproj file references for renamed files.
+18. Build 20 (v1.19) added `VoiceSession` and `ReturnTargetResolver`; return URL schemes are now whitelist-based instead of blindly trying fallback apps.
+19. Build 21 (v1.20) removed the main-thread semaphore wait around `UIApplication.open`, requests return before standby preparation completes, and removed the `suspend` fallback that forced users to the iOS Home Screen.
 
 ## Red Error: `OSStatus 560557684`
 
@@ -118,9 +135,12 @@ Add temporary logs for:
 
 - `KeyboardViewController.openMainAppForRecording`
 - result of responder-chain / UIApplication runtime / modern openURL / `extensionContext?.open`
+- `VoiceSession` contents before deep link handoff
 - `ContentView.handleDeepLink`
 - `scenePhase` transitions
+- `prepareImmediateKeyboardReturnForAutoStartIfNeeded`
 - `startVoiceStandby`
+- `returnToHostIfNeeded`
 - standby timer ticks while app is backgrounded
 - `handleStandbyRequests`
 - App Group timestamps before/after each tap, especially `keyboardDeferredRecordingRequestedAt`
@@ -134,9 +154,9 @@ Then test in this order:
 
 1. Main app only: record -> stop -> ASR -> polish.
 2. Keyboard opens main app through `shuoshuo://record?autoStart=1`.
-3. Main app standby remains active after manually returning to Notes.
-4. Keyboard tap while standby is active writes `recordingRequestAt`.
-5. Main app writes deferred recording request after standby is ready.
+3. Main app writes deferred recording request and attempts immediate return before standby preparation completes.
+4. Main app standby remains active after manually returning to Notes or WeChat.
+5. Keyboard tap while standby is active writes `recordingRequestAt`.
 6. Keyboard consumes deferred recording request after returning to the input field.
 7. Real recording starts without audio-session error.
 8. Stop request is received.
@@ -149,6 +169,6 @@ If iOS prevents reliable Typeless-style automatic return to the previous host in
 - **Manual return flow:** keyboard opens main app, user records, user manually returns, keyboard auto-inserts.
 - **PiP-style flow:** main app keeps a visible floating session where possible.
 - **Foreground-only flow:** keyboard is an insertion surface only; recording always occurs in the app.
-- **Research commercial behavior:** inspect Typeless/Doubao/WeChat input method UX more closely and infer whether they use private capabilities, special background modes, or a different interaction model.
+- **Research commercial behavior:** inspect Typeless/Doubao/WeChat input method UX more closely and infer whether they use private capabilities, special background modes, Live Activity guidance, or a different interaction model.
 
 Do not present the current implementation as fully Typeless-equivalent.

@@ -43,11 +43,19 @@ final class DictationViewModel: ObservableObject {
     private var currentStreamingTranscriber: StreamingTranscriber? {
         currentTranscriber as? StreamingTranscriber
     }
+    private var liveActivityUpdateTimer: Timer?
+    private var currentSessionId: String?
 
     init(settings: AppSettings) {
         self.settings = settings
         recorder.$elapsed.assign(to: &$elapsed)
         recorder.$level.assign(to: &$level)
+    }
+
+    func startRecordingFromKeyboard(sessionId: String? = nil) {
+        guard !isRecording, !isBusy else { return }
+        currentSessionId = sessionId
+        Task { await startRecording() }
     }
 
     var isRecording: Bool { stage == .recording }
@@ -95,6 +103,12 @@ final class DictationViewModel: ObservableObject {
         rawText = ""
         polishedText = ""
 
+        // 启动Live Activity
+        if let sessionId = currentSessionId {
+            LiveActivityManager.shared.start(sessionId: sessionId)
+        }
+        startLiveActivityTimer()
+
         // LLM 连接预热：录音期间就把 HTTPS/TLS 连接建好放进 URLSession 连接池，
         // 等转写完成时直接复用，省掉 200–500ms 握手时间。
         // 只对云端流水线预热；端侧 polisher 无网络调用，跳过。
@@ -121,13 +135,15 @@ final class DictationViewModel: ObservableObject {
                 try await streaming.startSession(locale: settings.locale)
                 try recorder.start()
                 stage = .recording
-                ShuoshuoSharedStore.updateStatus(.recording, message: "正在录音。完成后点击停止，再回到原输入框。")
+                ShuoshuoSharedStore.updateStatus(.recording, message: "正在录音。灵动岛可随时停止。")
                 ShuoshuoSharedStore.appendDebugLog("streaming asr session ready engine=\(streaming.displayName)")
             } catch {
                 recorder.setPCMStreamSink(nil)
                 streaming.cancelSession()
                 _ = recorder.stop()
                 currentTranscriber = nil
+                stopLiveActivityTimer()
+                LiveActivityManager.shared.fail(message: error.localizedDescription)
                 ShuoshuoSharedStore.appendDebugLog("streaming asr start failed error=\(error.localizedDescription)")
                 fail("录音启动失败，请再点一次麦克风重试。\(error.localizedDescription)")
             }
@@ -138,10 +154,31 @@ final class DictationViewModel: ObservableObject {
         do {
             try recorder.start()
             stage = .recording
-            ShuoshuoSharedStore.updateStatus(.recording, message: "正在录音。完成后点击停止，再回到原输入框。")
+            ShuoshuoSharedStore.updateStatus(.recording, message: "正在录音。灵动岛可随时停止。")
         } catch {
             currentTranscriber = nil
+            stopLiveActivityTimer()
+            LiveActivityManager.shared.fail(message: error.localizedDescription)
             fail("录音启动失败，请再点一次麦克风重试。\(error.localizedDescription)")
+        }
+    }
+
+    private func startLiveActivityTimer() {
+        stopLiveActivityTimer()
+        liveActivityUpdateTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                LiveActivityManager.shared.updateRecording(duration: self.elapsed, level: self.level)
+                ShuoshuoSharedStore.writeAudioLevel(self.level)
+            }
+        }
+    }
+
+    private func stopLiveActivityTimer() {
+        liveActivityUpdateTimer?.invalidate()
+        liveActivityUpdateTimer = nil
+        Task { @MainActor in
+            ShuoshuoSharedStore.clearAudioLevel()
         }
     }
 
@@ -149,14 +186,17 @@ final class DictationViewModel: ObservableObject {
         // 先把 PCM sink 摘掉，防止 stop 收尾产生的最后一片 PCM 进 transcriber 后被 cancelSession 丢掉。
         // 但要在 recorder.stop() 之前摘 —— stop 内部会同步 flush converter，多发的 PCM 反而能让 server 更早 final。
         // 折中：sink 留到 finish 调用前再摘。
+        stopLiveActivityTimer()
         guard let fileURL = recorder.stop() else {
             currentStreamingTranscriber?.cancelSession()
             currentTranscriber = nil
             recorder.setPCMStreamSink(nil)
+            LiveActivityManager.shared.end()
             stage = .idle
             return
         }
         recorder.setPCMStreamSink(nil)
+        LiveActivityManager.shared.updateTranscribing(preview: "")
 
         // recovery 复制改成异步并发，不阻塞 ASR finish。
         let recoveryTask = Task<UUID?, Never> { [recoveryStore] in
@@ -207,6 +247,7 @@ final class DictationViewModel: ObservableObject {
 
         // 1. 转写
         stage = .transcribing
+        LiveActivityManager.shared.updateTranscribing(preview: "")
         ShuoshuoSharedStore.updateStatus(.transcribing, message: "正在转写语音，回到输入框后会自动插入。")
 
         // 优先用当前流式 session（已经在录音期间持续接收音频）；
@@ -235,6 +276,8 @@ final class DictationViewModel: ObservableObject {
                     currentTranscriber = nil
                     let recoveryID = await recoveryTask.value
                     markRecoveryFailed(recoveryID, message: fallbackError.localizedDescription)
+                    stopLiveActivityTimer()
+                    LiveActivityManager.shared.fail(message: fallbackError.localizedDescription)
                     fail(fallbackError.localizedDescription)
                     return
                 }
@@ -242,6 +285,8 @@ final class DictationViewModel: ObservableObject {
                 currentTranscriber = nil
                 let recoveryID = await recoveryTask.value
                 markRecoveryFailed(recoveryID, message: error.localizedDescription)
+                stopLiveActivityTimer()
+                LiveActivityManager.shared.fail(message: error.localizedDescription)
                 fail(error.localizedDescription)
                 return
             }
@@ -263,6 +308,7 @@ final class DictationViewModel: ObservableObject {
 
         // 2. 润色归纳
         stage = .polishing
+        LiveActivityManager.shared.updatePolishing(preview: String(cleanedRaw.prefix(30)))
         ShuoshuoSharedStore.updateStatus(.polishing, message: "正在整理成可直接发送的文本。")
 
         // 短文本快路径：日常对话里"好的/知道了/明白"这类回复不需要 LLM 重写，
@@ -275,6 +321,7 @@ final class DictationViewModel: ObservableObject {
                 markRecoveryCompleted(recoveryID, rawText: cleanedRaw, polishedText: polishedText)
                 ShuoshuoSharedStore.appendDebugLog(metrics.logMessage)
                 stage = .done
+                LiveActivityManager.shared.complete(preview: String(polishedText.prefix(50)))
                 UsageStore.shared.append(
                     rawChars: cleanedRaw.count,
                     polishedChars: polishedText.count,
@@ -297,6 +344,9 @@ final class DictationViewModel: ObservableObject {
                     rawTranscript: cleanedRaw,
                     scene: settings.scene,
                     onPartial: { partialText in
+                        Task { @MainActor in
+                            LiveActivityManager.shared.updatePolishing(preview: String(partialText.prefix(40)))
+                        }
                         ShuoshuoSharedStore.savePartialResult(
                             rawText: rawTextForPartial,
                             polishedText: partialText
@@ -329,6 +379,8 @@ final class DictationViewModel: ObservableObject {
         }
         ShuoshuoSharedStore.appendDebugLog(metrics.logMessage)
         stage = .done
+        LiveActivityManager.shared.complete(preview: String(polishedText.prefix(50)))
+        currentSessionId = nil
         UsageStore.shared.append(
             rawChars: cleanedRaw.count,
             polishedChars: polishedText.count,
@@ -340,6 +392,8 @@ final class DictationViewModel: ObservableObject {
         currentStreamingTranscriber?.cancelSession()
         currentTranscriber = nil
         recorder.setPCMStreamSink(nil)
+        stopLiveActivityTimer()
+        LiveActivityManager.shared.fail(message: message)
         stage = .error(message)
         ShuoshuoSharedStore.updateStatus(.error, message: message)
     }

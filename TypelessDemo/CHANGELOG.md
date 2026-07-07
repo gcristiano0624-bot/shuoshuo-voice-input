@@ -1,5 +1,101 @@
 # CHANGELOG
 
+## v1.34 - 2026-07-07
+
+### Added
+
+- 新增键盘侧宿主进程号记录：当 iOS 不暴露宿主 bundle id 时，从 `_UIViewServiceViewControllerOperator` 等运行时对象记录 `_hostPID`。
+- 新增主 App 侧 PID 反查路径：优先通过 `LSApplicationWorkspace.runningApplications` 匹配进程号，失败后通过 `proc_pidpath` 解析 `.app` bundle。
+- 新增返回宿主诊断日志，覆盖 `savedPID`、`pidHost`、`pid resolve ...` 和具体 return strategy。
+- 新增 Live Activity / Dynamic Island 与 PiP 保活相关代码路径，作为独立于“直接回宿主”的第二套驻留方案。
+
+### Fixed
+
+- 避免把 `com.hugoguan.shuoshuo.keyboard.viewservice` 等 viewservice 标识误判为宿主 App。
+- 回跳候选过滤现在排除说说自身、键盘扩展、SpringBoard 和无效 bundle id，避免错误跳转。
+
+### Changed
+
+- 工程版本更新为 `1.34`，构建号更新为 `35`。
+- 继续保留“无法识别宿主时不盲猜、不乱跳”的行为，便于后续根据日志定位真实系统限制。
+
+### Verified
+
+- `AudioWriterRegressionTests` 通过。
+- `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -configuration Debug -destination 'id=C435F99D-3A2D-5916-9325-3365E6B875E5' -derivedDataPath build/DerivedData build` 通过。
+- `1.34(35)` 已安装到 `HUGO's iPhone Pro Max` 通过。
+
+## v1.24 - 2026-07-05
+
+### Fixed
+
+- 修复 URL 拉起说说后，`scenePhase.active` / `onAppear` 抢先消费持久 autoStart 标志，导致 deep link 路径被误判成 manual open path 的竞态。
+- deep link 到达时取消延迟的持久 autoStart 消费，避免同一次键盘启动触发两次待机准备和两次回跳。
+
+### Changed
+
+- 工程版本更新为 `1.24`，构建号更新为 `25`。
+
+### Verified
+
+- `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -configuration Debug -destination 'id=C435F99D-3A2D-5916-9325-3365E6B875E5' -derivedDataPath build/DerivedData build` 通过。
+- 安装到 `HUGO's iPhone Pro Max` 通过。
+- `AudioWriterRegressionTests` 未通过：现有断言仍要求 autoStart deep link 在待机准备前立即回跳，而当前实现是待机准备完成后回跳。
+
+## v1.23 - 2026-07-05
+
+### Fixed
+
+- 调整键盘拉起说说的顺序：优先使用自定义 URL 路径，让 iOS 保留从宿主 App 跳转到说说的上下文；`LSApplicationWorkspace` 只作为延迟兜底。
+- 恢复 responder-chain、UIApplication runtime、extensionContext 三级 URL 拉起路径，并保留日志区分实际命中的路径。
+
+### Changed
+
+- 工程版本更新为 `1.23`，构建号更新为 `24`。
+
+### Verified
+
+- `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -configuration Debug -destination 'id=C435F99D-3A2D-5916-9325-3365E6B875E5' -derivedDataPath build/DerivedData build` 通过。
+- 安装到 `HUGO's iPhone Pro Max` 通过。
+- `AudioWriterRegressionTests` 未通过：现有断言仍要求 autoStart deep link 在待机准备前立即回跳，而当前实现是待机准备完成后回跳。
+
+## v1.22 - 2026-07-05
+
+### Fixed
+
+- 恢复无法识别宿主 App 时的 `suspend` 兜底，避免回跳失败后停留在说说内。
+- 保留 v1.21 增加的宿主识别诊断日志，用于继续定位 `runningApplications` 在真机上不可用的问题。
+
+### Changed
+
+- 工程版本更新为 `1.22`，构建号更新为 `23`。
+
+### Verified
+
+- `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -configuration Debug -destination 'id=C435F99D-3A2D-5916-9325-3365E6B875E5' -derivedDataPath build/DerivedData build` 通过。
+- 安装到 `HUGO's iPhone Pro Max` 通过。
+
+## v1.21 - 2026-07-05
+
+### Fixed
+
+- 修复返回宿主 App 时把 bundleId 直接作为 URL scheme hostKey 使用的问题；现在会先映射为 `weixin`、`qq` 等白名单 key。
+- 修复键盘创建 `VoiceSession` 时未保存可回跳 `candidateHost` 的问题。
+- 回跳失败且无法确定宿主时，不再强制 suspend 到桌面，改为保留在说说并提示手动切回宿主 App。
+- 增加 LSApplicationWorkspace / runningApplications / frontmostApplication 的诊断日志，便于下次真机复现时判断是系统枚举失败还是目标解析失败。
+
+### Changed
+
+- 工程版本更新为 `1.21`，构建号更新为 `22`。
+
+### Verified
+
+- 开发前 `1.21(22)` 真机构建并安装到 `HUGO's iPhone Pro Max` 通过。
+- 修改后 `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -configuration Debug -destination 'id=C435F99D-3A2D-5916-9325-3365E6B875E5' -derivedDataPath build/DerivedData build` 通过。
+- 修改后安装到 `HUGO's iPhone Pro Max` 通过。
+- `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -configuration Debug -destination 'generic/platform=iOS Simulator' build -quiet` 通过。
+- `AudioWriterRegressionTests` 未通过：现有断言仍要求键盘保留 responder-chain / UIApplication runtime 拉起路径，而当前工程已改为 LSApplicationWorkspace + extensionContext 路径。
+
 ## v1.20 - 2026-06-29
 
 ### Fixed

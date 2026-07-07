@@ -26,8 +26,12 @@ enum AudioWriterRegressionTests {
         try appActivityTreatsRecordingAsFreshActivation()
         try keyboardStartsActivationWatchdogBeforeOpenCallback()
         try keyboardUsesResponderChainOpenURLFallback()
+        try keyboardTriesResponderChainHostDetectionBeforeWorkspace()
+        try hostBundleIdPlaceholdersAreRejected()
+        try returnToHostUsesSystemNavigationFallback()
         try autoStartRequestWindowCoversManualRecovery()
         try autoStartRecordingIsDeferredUntilKeyboardReturns()
+        try autoStartStandbyInitializesRecordingRequestTracker()
         try manualPendingAutoStartDoesNotReturnToHost()
         try appAutoStartDoesNotReplayFreshRecordingRequest()
         try idleStatusDoesNotDirectStartWithStaleStandbyHeartbeat()
@@ -36,12 +40,13 @@ enum AudioWriterRegressionTests {
         try keyboardClearsSystemInputAssistantGroups()
         try hostAppReturnerRejectsEmptyAndSystemBundleIds()
         try hostAppReturnerForegroundListNeverContainsSelfBundleId()
+        try hostAppReturnerCanResolveBundleIdFromPID()
         try voiceSessionCarriesCandidateHostForReturnResolver()
         try returnTargetResolverOnlyOpensWhitelistedCandidateHost()
         try urlSchemeReturnerDoesNotBlindlyOpenFallbackApps()
         try urlSchemeReturnerDoesNotBlockMainThreadWaitingForOpenURL()
-        try autoStartDeepLinkRequestsImmediateReturnBeforeStandbyPrepared()
-        try failedReturnDoesNotMinimizeAppToDesktop()
+        try autoStartDeepLinkDefersRecordingUntilKeyboardReturns()
+        try failedHostReturnDoesNotMinimizeAppToDesktop()
         print("PASS: AudioWriterRegressionTests")
     }
 
@@ -418,8 +423,87 @@ enum AudioWriterRegressionTests {
         guard !viewSource.contains("@Environment(\\.openURL)"),
               !viewSource.contains("OpenURLAction"),
               !source.contains("EnvironmentValues().openURL"),
-              !source.contains("UIApplication.shared") else {
+              !source.contains("UIApplication.shared.") else {
             throw TestFailure("键盘仍依赖 SwiftUI openURL 环境")
+        }
+    }
+
+    private static func keyboardTriesResponderChainHostDetectionBeforeWorkspace() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(
+            contentsOf: projectRoot.appendingPathComponent("KeyboardExtension/KeyboardViewController.swift"),
+            encoding: .utf8
+        )
+
+        guard let hostDetection = source.range(of: "private func currentForegroundHostBundleId()"),
+              let responderProbe = source.range(of: "hostBundleIdFromKeyboardRuntime", range: hostDetection.lowerBound..<source.endIndex),
+              let workspaceProbe = source.range(of: "lsApplicationWorkspace()", range: hostDetection.lowerBound..<source.endIndex),
+              responderProbe.lowerBound < workspaceProbe.lowerBound else {
+            throw TestFailure("键盘没有先从 responder chain/UIApplication 识别宿主，再退回 LSApplicationWorkspace")
+        }
+        guard source.contains("keyboard host probe roots="),
+              source.contains("keyboard UIApplication.shared selectors="),
+              source.contains("keyboard.textDocumentProxy"),
+              source.contains("class_copyIvarList"),
+              source.contains("objectIvarValues(from:"),
+              source.contains("primitiveHostIvarValues(from:"),
+              source.contains("keyboard host ivar candidate rejected"),
+              source.contains("keyboard host primitive ivar"),
+              source.contains("knownHostBundleId(in:"),
+              source.contains("remoteContentParent"),
+              source.contains("hostingHandle") else {
+            throw TestFailure("键盘宿主识别缺少运行时深度诊断日志")
+        }
+    }
+
+    private static func hostBundleIdPlaceholdersAreRejected() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let keyboardSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("KeyboardExtension/KeyboardViewController.swift"),
+            encoding: .utf8
+        )
+        let sharedSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Shared/ShuoshuoSharedStore.swift"),
+            encoding: .utf8
+        )
+        let returnerSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Shared/HostAppReturner.swift"),
+            encoding: .utf8
+        )
+
+        guard keyboardSource.contains("normalized == \"<null>\""),
+              keyboardSource.contains("normalized.contains(\"viewservice\")"),
+              sharedSource.contains("normalized != \"<null>\""),
+              sharedSource.contains("normalized.contains(\"viewservice\")"),
+              returnerSource.contains("normalized != \"<null>\""),
+              returnerSource.contains("normalized.contains(\"viewservice\")") else {
+            throw TestFailure("宿主 bundleId 占位值 <null> 没有在键盘、共享存储和回跳器三层过滤")
+        }
+    }
+
+    private static func returnToHostUsesSystemNavigationFallback() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let viewSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Views/ContentView.swift"),
+            encoding: .utf8
+        )
+        let returnerSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Shared/HostAppReturner.swift"),
+            encoding: .utf8
+        )
+
+        guard viewSource.contains("performSystemNavigationBackAction()"),
+              viewSource.contains("return strategy=systemNavigationBackAction"),
+              returnerSource.contains("sendResponseForDestination:"),
+              returnerSource.contains("_systemNavigationAction"),
+              returnerSource.contains("_destinations") else {
+            throw TestFailure("返回宿主缺少不依赖 bundleId 的系统 previous-app 导航兜底")
         }
     }
 
@@ -451,6 +535,23 @@ enum AudioWriterRegressionTests {
         }
         guard !appSource.contains("standby autoStart triggered") else {
             throw TestFailure("主 App 仍在待机完成后直接开始录音")
+        }
+    }
+
+    private static func autoStartStandbyInitializesRecordingRequestTracker() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Views/ContentView.swift"),
+            encoding: .utf8
+        )
+
+        guard let autoStartPath = source.range(of: "private func prepareStandbyAndStartRecordingThenReturn()"),
+              let trackerInit = source.range(of: "recordingRequestTracker.beginSession", range: autoStartPath.lowerBound..<source.endIndex),
+              let standbyPolling = source.range(of: "startStandbyPolling()", range: autoStartPath.lowerBound..<source.endIndex),
+              trackerInit.lowerBound < standbyPolling.lowerBound else {
+            throw TestFailure("autoStart 待机路径没有在轮询前初始化 RecordingRequestTracker，旧录音命令会被重放")
         }
     }
 
@@ -565,12 +666,41 @@ enum AudioWriterRegressionTests {
         }
     }
 
+    private static func hostAppReturnerCanResolveBundleIdFromPID() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let returnerSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Shared/HostAppReturner.swift"),
+            encoding: .utf8
+        )
+        let viewSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Views/ContentView.swift"),
+            encoding: .utf8
+        )
+        let keyboardSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("KeyboardExtension/KeyboardViewController.swift"),
+            encoding: .utf8
+        )
+
+        guard returnerSource.contains("bundleIdentifier(forProcessId"),
+              returnerSource.contains("proc_pidpath"),
+              returnerSource.contains("processIdentifier(from:"),
+              viewSource.contains("loadFreshHostProcessId"),
+              viewSource.contains("return strategy=pidHost-LSWorkspace"),
+              keyboardSource.contains("recordHostProcessId"),
+              keyboardSource.contains("detectedHostPID") else {
+            throw TestFailure("返回宿主缺少 hostPID 记录和 PID -> bundleId 反查路径")
+        }
+    }
+
     private static func voiceSessionCarriesCandidateHostForReturnResolver() throws {
         let session = VoiceSession(
             sessionId: "session-1",
             createdAt: 100,
             triggerSource: "keyboard",
             candidateHost: "weixin",
+            hostPID: 1234,
             locale: "zh-Hans",
             selectedText: nil
         )
@@ -579,8 +709,9 @@ enum AudioWriterRegressionTests {
         guard decoded.sessionId == "session-1",
               decoded.triggerSource == "keyboard",
               decoded.candidateHost == "weixin",
+              decoded.hostPID == 1234,
               decoded.locale == "zh-Hans" else {
-            throw TestFailure("VoiceSession 没有稳定携带 sessionId/candidateHost/locale")
+            throw TestFailure("VoiceSession 没有稳定携带 sessionId/candidateHost/hostPID/locale")
         }
     }
 
@@ -591,9 +722,9 @@ enum AudioWriterRegressionTests {
                 KnownAppTarget(hostKey: "qq", scheme: "mqq://")
             ]
         )
-        let weixin = VoiceSession(sessionId: "1", createdAt: 100, triggerSource: "keyboard", candidateHost: "weixin", locale: nil, selectedText: nil)
-        let unknown = VoiceSession(sessionId: "2", createdAt: 100, triggerSource: "keyboard", candidateHost: "notes", locale: nil, selectedText: nil)
-        let empty = VoiceSession(sessionId: "3", createdAt: 100, triggerSource: "keyboard", candidateHost: nil, locale: nil, selectedText: nil)
+        let weixin = VoiceSession(sessionId: "1", createdAt: 100, triggerSource: "keyboard", candidateHost: "weixin", hostPID: nil, locale: nil, selectedText: nil)
+        let unknown = VoiceSession(sessionId: "2", createdAt: 100, triggerSource: "keyboard", candidateHost: "notes", hostPID: nil, locale: nil, selectedText: nil)
+        let empty = VoiceSession(sessionId: "3", createdAt: 100, triggerSource: "keyboard", candidateHost: nil, hostPID: nil, locale: nil, selectedText: nil)
 
         guard resolver.resolve(session: weixin)?.absoluteString == "weixin://" else {
             throw TestFailure("ReturnTargetResolver 没有命中白名单 host")
@@ -640,7 +771,7 @@ enum AudioWriterRegressionTests {
         }
     }
 
-    private static func autoStartDeepLinkRequestsImmediateReturnBeforeStandbyPrepared() throws {
+    private static func autoStartDeepLinkDefersRecordingUntilKeyboardReturns() throws {
         let sourceRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -648,17 +779,18 @@ enum AudioWriterRegressionTests {
             contentsOf: sourceRoot.appendingPathComponent("Sources/Views/ContentView.swift"),
             encoding: .utf8
         )
-        guard source.contains("prepareImmediateKeyboardReturnForAutoStartIfNeeded()") else {
-            throw TestFailure("autoStart deep link 没有在待机准备前触发立即回跳")
+        guard source.contains("prepareStandbyAndStartRecordingThenReturn()"),
+              source.contains("markKeyboardDeferredRecordingRequested()") else {
+            throw TestFailure("autoStart deep link 没有先准备待机并把录音延迟到键盘返回后触发")
         }
-        guard let immediateReturn = source.range(of: "prepareImmediateKeyboardReturnForAutoStartIfNeeded()"),
-              let standbyPrepared = source.range(of: "standby prepared"),
-              immediateReturn.lowerBound < standbyPrepared.lowerBound else {
-            throw TestFailure("立即回跳仍排在 standby prepared 之后，用户会在说说停留几秒")
+        guard let deferred = source.range(of: "markKeyboardDeferredRecordingRequested()"),
+              let returnAttempt = source.range(of: "returnToHostOrSuspend()"),
+              deferred.lowerBound < returnAttempt.lowerBound else {
+            throw TestFailure("autoStart 没有先写入键盘延迟录音标记再尝试回跳")
         }
     }
 
-    private static func failedReturnDoesNotMinimizeAppToDesktop() throws {
+    private static func failedHostReturnDoesNotMinimizeAppToDesktop() throws {
         let sourceRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -667,9 +799,10 @@ enum AudioWriterRegressionTests {
             encoding: .utf8
         )
 
-        guard !source.contains("NSSelectorFromString(\"suspend\")"),
-              !source.contains("perform(selector)") else {
-            throw TestFailure("回跳失败时仍会 suspend 说说，导致返回 iOS 桌面")
+        guard source.contains("return failed mode=returnToHost keep foreground"),
+              source.contains("case .floatingOverlay:"),
+              source.contains("NSSelectorFromString(\"suspend\")") else {
+            throw TestFailure("返回宿主失败和浮层方案没有被拆成两个独立分支")
         }
     }
 }

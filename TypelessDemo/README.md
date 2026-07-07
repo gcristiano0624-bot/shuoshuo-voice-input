@@ -1,10 +1,10 @@
 # 说说
 
-版本：`v1.18` / build `19`
+版本：`v1.34` / build `35`
 
 说说是一个 iOS AI 语音输入法原型，目标是复刻 Typeless/豆包输入法一类的核心体验：用户自然说出大段内容后，系统将语音转写、清洗、归纳，并输出可直接发送的消息、邮件或笔记。
 
-当前版本包含主 App 与“说说” Keyboard Extension。键盘点击录音时会尝试拉起主 App 准备“免跳转语音待机”，主 App 待机准备好后写入“回到键盘后自动录音”标记；真正录音由键盘重新出现在输入框后触发。iOS 是否能从主 App 自动返回原宿主输入框仍受系统限制，详见 `docs/KNOWN_ISSUES.md`。
+当前版本包含主 App、“说说” Keyboard Extension、Live Activity/灵动岛状态和 PiP 驻留实验路径。键盘点击录音时会尝试拉起主 App 准备“免跳转语音待机”，同时记录可用的宿主进程号；主 App 会先尝试 PID 反查宿主并直接回跳，真正录音由键盘重新出现在输入框后触发。iOS 是否能从主 App 自动返回原宿主输入框仍受系统限制，详见 `docs/KNOWN_ISSUES.md`。
 
 ## 核心能力
 
@@ -21,6 +21,7 @@
 - 用量统计：本地记录日/周/月使用次数、字数、时长、连续天数与近 7 天趋势，不上传云端。
 - 调试日志：默认隐藏，保留最近 7 天，可复制或分享，用于定位录音、ASR 与 LLM 链路问题。
 - 失败恢复：识别失败后保留录音，可从首页重新识别；最近 20 条结果可在设置中恢复。
+- 返回宿主诊断：键盘会记录可见的宿主运行时信息和 `_hostPID`，主 App 会尝试 PID 到 bundle id 的回跳路径并记录完整结果。
 - 强触觉交互：录音开始/结束使用不同的双段反馈；删除、连续删除与上滑清空各有清晰可辨的触觉节奏。
 - 强录音态：键盘与主 App 统一显示红色 `REC`、等宽计时、实时波形、呼吸光晕和明确停止符号。
 - 键盘快捷操作：麦克风下方提供“发送”，删除键下方提供独立换行键；不显示 `@` 按钮。
@@ -54,7 +55,7 @@ open Shuoshuo.xcodeproj
 | 转写 | `Sources/Transcribe/` | DoubaoStreamingASRTranscriber / XiaomiMiMoASRTranscriber | Apple/Whisper/OpenAI-compatible 旧类仍在源码中，但设置页不再暴露 |
 | 归纳 | `Sources/Polish/` | OnDevicePolisher / ShuoshuoCloudPipeline | 端侧兜底 + 云端 Quick/Pro 编排 |
 | 编排 | `Sources/App/DictationViewModel.swift` | 录音、转写、润色、保存共享结果 | 键盘触发入口在这里转入主流程 |
-| 主界面 | `Sources/Views/ContentView.swift` | 设置、录音、免跳转语音待机 | 待机当前是后台任务 + 轮询，不再用静音音频 |
+| 主界面 | `Sources/Views/ContentView.swift` | 设置、录音、免跳转语音待机、回宿主策略 | 待机当前是后台任务 + 轮询，不再用静音音频 |
 | 键盘扩展 | `KeyboardExtension/` | 状态展示、请求写入、自动插入 | 键盘内不直接录音 |
 
 ## 键盘扩展
@@ -70,7 +71,7 @@ open Shuoshuo.xcodeproj
 
 - iOS 第三方键盘扩展不能访问麦克风，因此录音/ASR/LLM 仍由主 App 执行。
 - 不能直接嵌入 iOS 系统英文/拼音键盘，只能提供切换入口。
-- 当前通过 `shuoshuo://record?autoStart=1`、responder-chain、`UIApplication.openURL` runtime 和 `extensionContext.open` 多路径尝试唤起主 App；iOS 不保证第三方键盘能自动返回原宿主 App。
+- 当前通过 `shuoshuo://record?autoStart=1`、responder-chain、`UIApplication.openURL` runtime 和 `extensionContext.open` 多路径尝试唤起主 App；回跳侧会尝试 session 候选、PID 反查和系统导航兜底，但 iOS 不保证第三方键盘能自动返回原宿主 App。
 - 真机调试需要在系统设置中启用“说说”键盘并打开“允许完全访问”。
 
 ## 云端模型配置
@@ -114,9 +115,9 @@ open Shuoshuo.xcodeproj
 ## 最近验证
 
 ```bash
-xcrun --sdk macosx swiftc tests/AudioWriterRegressionTests.swift Sources/Audio/PCM16AudioWriter.swift Sources/Audio/AudioStandbyRecoveryPolicy.swift Sources/Shared/InteractionFeedback.swift Sources/Shared/DeleteGestureStateMachine.swift Sources/Shared/KeyboardTextCommand.swift Sources/Shared/RecordingRequestTracker.swift Sources/Shared/ShuoshuoSharedStore.swift Sources/Recovery/DictationRecoveryStore.swift -o /tmp/shuoshuo-regression-tests && /tmp/shuoshuo-regression-tests
+xcrun --sdk macosx swiftc tests/AudioWriterRegressionTests.swift Sources/Audio/PCM16AudioWriter.swift Sources/Audio/AudioStandbyRecoveryPolicy.swift Sources/Shared/InteractionFeedback.swift Sources/Shared/DeleteGestureStateMachine.swift Sources/Shared/KeyboardTextCommand.swift Sources/Shared/RecordingRequestTracker.swift Sources/Shared/ShuoshuoSharedStore.swift Sources/Shared/HostAppReturner.swift Sources/Shared/VoiceSession.swift Sources/Recovery/DictationRecoveryStore.swift -o /tmp/shuoshuo-regression-tests && /tmp/shuoshuo-regression-tests
 xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -destination 'generic/platform=iOS Simulator' build -quiet
-xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -destination 'id=00008130-001028810A10001C' -configuration Debug build -quiet
+xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -configuration Debug -destination 'id=C435F99D-3A2D-5916-9325-3365E6B875E5' -derivedDataPath build/DerivedData build
 ```
 
 PCM、待机恢复、配置导入导出、键盘 openURL 兜底、回键盘后自动录音等回归测试通过；真机 Debug 构建和安装已通过（`HUGO's iPhone Pro Max`）。产品目标里的“系统自动返回原宿主输入框”仍需继续真机验证。

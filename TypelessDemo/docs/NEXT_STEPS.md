@@ -1,12 +1,13 @@
 # Next Steps
 
-Version: `v1.17`
+Version: `v1.34`
 
 ## Highest Priority
 
 1. **Validate or redesign the host-app return flow**
-   - Current state: keyboard can request main-app standby setup; main app defers recording until the keyboard becomes active again.
-   - Remaining failure: iOS may return to Home Screen instead of the original host input field after the main app suspends.
+   - Current state: keyboard can request main-app standby setup; main app now requests return immediately, uses saved host PID when available, and defers actual recording until the keyboard becomes active again.
+   - Remaining failure: iOS may still leave the user in 说说 or fail to restore the exact original host input field even without the old `suspend` fallback.
+   - Next log target: confirm whether `pid resolve runningApplications` or `pid resolve proc_pidpath` can map the saved `_hostPID` to a valid third-party bundle id on the user's device.
    - Verify whether commercial apps are using PiP, background audio, notification/Live Activity, private entitlement, or a UX workaround.
    - Decide whether the product should keep chasing exact behavior or ship a constrained fallback: open main app, record, return manually, auto-insert from keyboard.
    - Validate across WeChat, Notes, Mail, Safari, and other host apps; keep the debug logs for URL open result, app lifecycle events, standby polling, deferred recording flag, recording start/stop, and auto-insert.
@@ -20,6 +21,7 @@ Version: `v1.17`
    - Confirm both bundle IDs have App Group `group.com.hugoguan.shuoshuo`.
    - Confirm 说说 keyboard is enabled with Full Access.
    - Verify `shuoshuo://record?autoStart=1` opens the main app from Notes, Mail, WeChat, and other host apps.
+   - Verify the app attempts return before standby preparation completes.
    - Verify the main app writes result and status to App Group.
    - Verify the keyboard auto-refreshes and auto-inserts only after a result newer than the request timestamp exists.
 
@@ -30,7 +32,7 @@ Version: `v1.17`
    - Verify MiMo text models with the user's real `token-plan-sgp` endpoint and compare `mimo-v2.5` vs `mimo-v2.5-pro` output quality.
 
 5. **Handoff UX polish**
-   - Evaluate PiP, Live Activity, or clearer post-recording guidance for returning to the original input field.
+   - Evaluate PiP and Live Activity as a separate mode, without replacing the direct return-to-host flow.
    - Extend retry beyond ASR to provider switching and App Group write failures.
 
 ## ASR Provider Work
@@ -47,7 +49,7 @@ Version: `v1.17`
 - App-aware tone profiles.
 - Translation mode.
 - Voice edit mode for selected text.
-- PiP continuous recording mode.
+- PiP continuous recording or keep-alive mode.
 
 ## Engineering Quality
 

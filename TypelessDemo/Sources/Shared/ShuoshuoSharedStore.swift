@@ -155,6 +155,8 @@ enum ShuoshuoSharedStore {
         // 键盘拉起主 App 之前记录的前台宿主 app bundleId，用于待机就绪后把用户拉回原 App。
         static let lastHostBundleId = "shared.lastHostBundleId"
         static let lastHostRecordedAt = "shared.lastHostRecordedAt"
+        static let lastHostPID = "shared.lastHostPID"
+        static let lastHostPIDRecordedAt = "shared.lastHostPIDRecordedAt"
         static let currentVoiceSession = "voice.current.session"
     }
 
@@ -555,7 +557,10 @@ enum ShuoshuoSharedStore {
     /// 主 App 待机就绪后用 `HostAppReturner.bringToFront(bundleId:)` 把用户拉回。
     @discardableResult
     static func recordHostBundleId(_ bundleId: String) -> Bool {
-        guard let defaults, !bundleId.isEmpty else { return false }
+        guard let defaults, isValidHostBundleId(bundleId) else {
+            appendDebugLog("host bundleId rejected value=\(bundleId)")
+            return false
+        }
         defaults.set(bundleId, forKey: Keys.lastHostBundleId)
         defaults.set(Date().timeIntervalSince1970, forKey: Keys.lastHostRecordedAt)
         defaults.synchronize()
@@ -567,7 +572,7 @@ enum ShuoshuoSharedStore {
     static func loadFreshHostBundleId(maxAge: TimeInterval = 300) -> String? {
         guard let defaults,
               let bundleId = defaults.string(forKey: Keys.lastHostBundleId),
-              !bundleId.isEmpty else {
+              isValidHostBundleId(bundleId) else {
             return nil
         }
         let recordedAt = defaults.double(forKey: Keys.lastHostRecordedAt)
@@ -579,11 +584,50 @@ enum ShuoshuoSharedStore {
     }
 
     @discardableResult
+    static func recordHostProcessId(_ pid: Int32) -> Bool {
+        guard let defaults, pid > 1 else {
+            appendDebugLog("host pid rejected value=\(pid)")
+            return false
+        }
+        defaults.set(Int(pid), forKey: Keys.lastHostPID)
+        defaults.set(Date().timeIntervalSince1970, forKey: Keys.lastHostPIDRecordedAt)
+        defaults.synchronize()
+        appendDebugLog("host pid recorded value=\(pid)", defaults: defaults)
+        return true
+    }
+
+    static func loadFreshHostProcessId(maxAge: TimeInterval = 300) -> Int32? {
+        guard let defaults else { return nil }
+        let pid = defaults.integer(forKey: Keys.lastHostPID)
+        let recordedAt = defaults.double(forKey: Keys.lastHostPIDRecordedAt)
+        guard pid > 1,
+              recordedAt > 0,
+              Date().timeIntervalSince1970 - recordedAt <= maxAge else {
+            return nil
+        }
+        return Int32(pid)
+    }
+
+    @discardableResult
     static func clearHostBundleId() -> Bool {
         guard let defaults else { return false }
         defaults.removeObject(forKey: Keys.lastHostBundleId)
         defaults.removeObject(forKey: Keys.lastHostRecordedAt)
+        defaults.removeObject(forKey: Keys.lastHostPID)
+        defaults.removeObject(forKey: Keys.lastHostPIDRecordedAt)
         defaults.synchronize()
         return true
+    }
+
+    private static func isValidHostBundleId(_ bundleId: String) -> Bool {
+        let normalized = bundleId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty, normalized.contains(".") else { return false }
+        guard !normalized.contains("viewservice") else { return false }
+        guard !normalized.hasPrefix("com.hugoguan.shuoshuo") else { return false }
+        return normalized != "null" &&
+            normalized != "(null)" &&
+            normalized != "<null>" &&
+            normalized != "nil" &&
+            normalized != "<nil>"
     }
 }

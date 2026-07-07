@@ -1,4 +1,9 @@
+import Darwin
 import Foundation
+import ObjectiveC.runtime
+
+@_silgen_name("proc_pidpath")
+private func shuoshuo_proc_pidpath(_ pid: Int32, _ buffer: UnsafeMutableRawPointer!, _ bufferSize: UInt32) -> Int32
 
 /// 拉回前台 App 的工具集。
 ///
@@ -39,50 +44,88 @@ enum HostAppReturner {
     /// - Returns: 成功返回 true；bundleId 为空、API 不可用或调用失败返回 false。
     @discardableResult
     static func bringToFront(bundleId: String) -> Bool {
-        guard !bundleId.isEmpty else { return false }
-        guard isLikelySafeToOpen(bundleId: bundleId) else { return false }
+        guard isValidBundleId(bundleId) else { return false }
+        guard isLikelySafeToOpen(bundleId: bundleId) else {
+            ShuoshuoSharedStore.appendDebugLog("bringToFront rejected unsafe bundleId=\(bundleId)")
+            return false
+        }
 
         guard let workspace = lsApplicationWorkspace() else {
             ShuoshuoSharedStore.appendDebugLog("return lsworkspace class unavailable")
             return false
         }
 
-        // 优先尝试新 selector。
+        ShuoshuoSharedStore.appendDebugLog("bringToFront attempting bundleId=\(bundleId)")
+
+        // 尝试 openApplicationWithBundleID:
         if workspace.responds(to: NSSelectorFromString("openApplicationWithBundleID:")) {
-            let result = workspace.perform(
-                NSSelectorFromString("openApplicationWithBundleID:"),
-                with: bundleId
-            )
-            if let boolResult = result?.takeUnretainedValue() as? Bool, boolResult {
-                return true
-            }
-            // perform 返回 AnyObject?；如果返回 NSNumber 也算成功。
-            if result?.takeUnretainedValue() is NSNumber {
-                return true
-            }
-            // perform 不返回任何值也视为成功（部分 iOS 版本行为）
-            if result == nil {
-                ShuoshuoSharedStore.appendDebugLog("return lsworkspace openApplicationWithBundleID nil-result bundleId=\(bundleId) (treated as success)")
+            let selector = NSSelectorFromString("openApplicationWithBundleID:")
+            let implementation = workspace.method(for: selector)
+            typealias OpenFunc = @convention(c) (AnyObject, Selector, NSString) -> Bool
+            let openFunc = unsafeBitCast(implementation, to: OpenFunc.self)
+            let success = openFunc(workspace, selector, bundleId as NSString)
+            ShuoshuoSharedStore.appendDebugLog("bringToFront openApplicationWithBundleID=\(bundleId) returned=\(success)")
+            if success {
                 return true
             }
         }
 
-        // 兜底 selector。
+        // 兜底：openApplication:
         if workspace.responds(to: NSSelectorFromString("openApplication:")), let app = runningApplication(forBundleId: bundleId, in: workspace) {
-            let result = workspace.perform(
-                NSSelectorFromString("openApplication:"),
-                with: app
-            )
-            if result != nil {
+            let selector = NSSelectorFromString("openApplication:")
+            let implementation = workspace.method(for: selector)
+            typealias OpenAppFunc = @convention(c) (AnyObject, Selector, NSObject) -> Bool
+            let openFunc = unsafeBitCast(implementation, to: OpenAppFunc.self)
+            let success = openFunc(workspace, selector, app)
+            ShuoshuoSharedStore.appendDebugLog("bringToFront openApplication=\(bundleId) returned=\(success)")
+            if success {
                 return true
             }
         }
 
-        ShuoshuoSharedStore.appendDebugLog("return lsworkspace call failed bundleId=\(bundleId)")
+        ShuoshuoSharedStore.appendDebugLog("bringToFront failed bundleId=\(bundleId)")
         return false
     }
 
-    /// 推断「前一个前台 app」的 bundleId。
+    /// 尝试触发系统记录的“返回上一个 App”导航动作。
+    ///
+    /// 这条路径不需要知道宿主 bundleId，适合作为键盘无法识别宿主时的最后兜底。
+    /// 该能力属于 iOS 内部实现：部分系统版本可能没有 action，或 action 没有 destination。
+    @discardableResult
+    static func performSystemNavigationBackAction() -> Bool {
+        guard let application = sharedApplicationObject() else {
+            ShuoshuoSharedStore.appendDebugLog("system navigation skipped UIApplication unavailable")
+            return false
+        }
+
+        guard let action = systemNavigationAction(from: application) else {
+            ShuoshuoSharedStore.appendDebugLog("system navigation action unavailable")
+            return false
+        }
+
+        ShuoshuoSharedStore.appendDebugLog("system navigation action class=\(type(of: action))")
+
+        guard let destination = firstSystemNavigationDestination(from: action) else {
+            ShuoshuoSharedStore.appendDebugLog("system navigation destination unavailable")
+            return false
+        }
+
+        ShuoshuoSharedStore.appendDebugLog("system navigation destination class=\(type(of: destination))")
+
+        let selector = NSSelectorFromString("sendResponseForDestination:")
+        guard action.responds(to: selector) else {
+            ShuoshuoSharedStore.appendDebugLog("system navigation sendResponse unavailable")
+            return false
+        }
+
+        let implementation = action.method(for: selector)
+        typealias SendResponseFunc = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+        let sendResponse = unsafeBitCast(implementation, to: SendResponseFunc.self)
+        sendResponse(action, selector, destination)
+        ShuoshuoSharedStore.appendDebugLog("system navigation sendResponse requested")
+        return true
+    }
+
     static func previousForegroundHostBundleIds() -> [String] {
         guard let workspace = lsApplicationWorkspace() else {
             ShuoshuoSharedStore.appendDebugLog("return lsworkspace class unavailable for previousForeground")
@@ -90,54 +133,158 @@ enum HostAppReturner {
         }
 
         let selector = NSSelectorFromString("runningApplications")
-        guard workspace.responds(to: selector) else { return [] }
+        guard workspace.responds(to: selector) else {
+            ShuoshuoSharedStore.appendDebugLog("previousForeground runningApplications unavailable")
+            return []
+        }
 
-        // 返回的是 LSApplicationProxy 数组；bundleIdentifier 读取通过 KVC 安全路径。
         let apps = (workspace.perform(selector)?.takeUnretainedValue() as? [NSObject]) ?? []
+        ShuoshuoSharedStore.appendDebugLog("previousForeground runningApplications count=\(apps.count)")
         var results: [String] = []
         results.reserveCapacity(apps.count)
         for app in apps {
             guard let bundleId = app.safeBundleIdentifier() else { continue }
+            guard isValidBundleId(bundleId) else { continue }
             if excludedBundleIds.contains(bundleId) { continue }
-            if bundleId.hasPrefix("com.apple.") { continue }
-            if bundleId == selfBundleId { continue }
             results.append(bundleId)
         }
         return results
     }
 
-    /// 枚举当前所有前台 app（不含本 app 与 keyboard extension、不含系统进程）。
-    ///
-    /// 按 iOS 报告的顺序返回；通常第一个就是最近被压栈的宿主 app。
-    /// - Returns: 候选 bundleId 列表；框架不可用时返回空数组。
     static func currentForegroundHostBundleIds() -> [String] {
-        guard let workspace = lsApplicationWorkspace() else { return [] }
+        guard let workspace = lsApplicationWorkspace() else {
+            ShuoshuoSharedStore.appendDebugLog("currentForeground lsworkspace unavailable")
+            return []
+        }
 
         let selector = NSSelectorFromString("runningApplications")
-        guard workspace.responds(to: selector) else { return [] }
+        guard workspace.responds(to: selector) else {
+            ShuoshuoSharedStore.appendDebugLog("currentForeground runningApplications unavailable")
+            return []
+        }
 
-        // 返回的是 LSApplicationProxy 数组；bundleIdentifier 读取通过 KVC 安全路径。
         let apps = (workspace.perform(selector)?.takeUnretainedValue() as? [NSObject]) ?? []
+        ShuoshuoSharedStore.appendDebugLog("currentForeground runningApplications count=\(apps.count)")
         var results: [String] = []
         results.reserveCapacity(apps.count)
         for app in apps {
             guard let bundleId = app.safeBundleIdentifier() else { continue }
+            guard isValidBundleId(bundleId) else { continue }
             if excludedBundleIds.contains(bundleId) { continue }
-            if bundleId.hasPrefix("com.apple.") { continue }
             results.append(bundleId)
         }
         return results
+    }
+
+    static func allRunningApplications() -> [String] {
+        guard let workspace = lsApplicationWorkspace() else {
+            ShuoshuoSharedStore.appendDebugLog("allRunning lsworkspace unavailable")
+            return []
+        }
+
+        let selector = NSSelectorFromString("runningApplications")
+        guard workspace.responds(to: selector) else {
+            ShuoshuoSharedStore.appendDebugLog("allRunning runningApplications unavailable")
+            return []
+        }
+
+        let apps = (workspace.perform(selector)?.takeUnretainedValue() as? [NSObject]) ?? []
+        ShuoshuoSharedStore.appendDebugLog("allRunning runningApplications count=\(apps.count)")
+        var results: [String] = []
+        results.reserveCapacity(apps.count)
+        for app in apps {
+            guard let bundleId = app.safeBundleIdentifier(), isValidBundleId(bundleId) else { continue }
+            results.append(bundleId)
+        }
+        return results
+    }
+
+    static func bundleIdentifier(forProcessId pid: Int32) -> String? {
+        guard pid > 1 else { return nil }
+        if let bundleId = bundleIdentifierFromRunningApplications(pid: pid) {
+            ShuoshuoSharedStore.appendDebugLog("pid resolve runningApplications pid=\(pid) bundleId=\(bundleId)")
+            return bundleId
+        }
+        if let bundleId = bundleIdentifierFromProcessPath(pid: pid) {
+            ShuoshuoSharedStore.appendDebugLog("pid resolve proc_pidpath pid=\(pid) bundleId=\(bundleId)")
+            return bundleId
+        }
+        ShuoshuoSharedStore.appendDebugLog("pid resolve failed pid=\(pid)")
+        return nil
     }
 
     // MARK: - Private
 
     private static func lsApplicationWorkspace() -> NSObject? {
         guard let cls = NSClassFromString("LSApplicationWorkspace") as? NSObject.Type else {
+            ShuoshuoSharedStore.appendDebugLog("LSApplicationWorkspace class unavailable")
             return nil
         }
         let defaultSelector = NSSelectorFromString("defaultWorkspace")
-        guard cls.responds(to: defaultSelector) else { return nil }
-        return cls.perform(defaultSelector)?.takeUnretainedValue() as? NSObject
+        guard cls.responds(to: defaultSelector) else {
+            ShuoshuoSharedStore.appendDebugLog("LSApplicationWorkspace defaultWorkspace unavailable")
+            return nil
+        }
+        let workspace = cls.perform(defaultSelector)?.takeUnretainedValue() as? NSObject
+        if workspace == nil {
+            ShuoshuoSharedStore.appendDebugLog("LSApplicationWorkspace instance nil")
+        }
+        return workspace
+    }
+
+    private static func sharedApplicationObject() -> NSObject? {
+        guard let cls = NSClassFromString("UIApplication") as? NSObject.Type else { return nil }
+        let selector = NSSelectorFromString("sharedApplication")
+        guard cls.responds(to: selector) else { return nil }
+        return cls.perform(selector)?.takeUnretainedValue() as? NSObject
+    }
+
+    private static func systemNavigationAction(from application: NSObject) -> NSObject? {
+        let selectors = [
+            "_systemNavigationAction",
+            "systemNavigationAction"
+        ]
+
+        for selectorName in selectors {
+            let selector = NSSelectorFromString(selectorName)
+            guard application.responds(to: selector) else { continue }
+            if let action = application.perform(selector)?.takeUnretainedValue() as? NSObject {
+                ShuoshuoSharedStore.appendDebugLog("system navigation action source=\(selectorName)")
+                return action
+            }
+        }
+
+        return nil
+    }
+
+    private static func firstSystemNavigationDestination(from action: NSObject) -> NSObject? {
+        let selectorNames = [
+            "destinations",
+            "_destinations"
+        ]
+
+        for selectorName in selectorNames {
+            let selector = NSSelectorFromString(selectorName)
+            guard action.responds(to: selector) else { continue }
+            if let destinations = action.perform(selector)?.takeUnretainedValue() as? [NSObject],
+               let destination = destinations.first {
+                ShuoshuoSharedStore.appendDebugLog("system navigation destination source=\(selectorName) count=\(destinations.count)")
+                return destination
+            }
+            if let destination = action.perform(selector)?.takeUnretainedValue() as? NSObject {
+                ShuoshuoSharedStore.appendDebugLog("system navigation destination source=\(selectorName)")
+                return destination
+            }
+        }
+
+        if let ivar = class_getInstanceVariable(type(of: action), "_destinations"),
+           let destinations = object_getIvar(action, ivar) as? [NSObject],
+           let destination = destinations.first {
+            ShuoshuoSharedStore.appendDebugLog("system navigation destination source=ivar:_destinations count=\(destinations.count)")
+            return destination
+        }
+
+        return nil
     }
 
     private static func runningApplication(forBundleId bundleId: String, in workspace: NSObject) -> NSObject? {
@@ -149,12 +296,90 @@ enum HostAppReturner {
         return apps.first { $0.safeBundleIdentifier() == bundleId }
     }
 
-    /// 简单的安全性校验：避免空字符串、避免系统进程前缀。
+    private static func bundleIdentifierFromRunningApplications(pid: Int32) -> String? {
+        guard let workspace = lsApplicationWorkspace() else { return nil }
+        let selector = NSSelectorFromString("runningApplications")
+        guard workspace.responds(to: selector),
+              let apps = workspace.perform(selector)?.takeUnretainedValue() as? [NSObject] else {
+            ShuoshuoSharedStore.appendDebugLog("pid resolve runningApplications unavailable")
+            return nil
+        }
+
+        for app in apps {
+            guard processIdentifier(from: app) == pid,
+                  let bundleId = app.safeBundleIdentifier(),
+                  isValidBundleId(bundleId) else {
+                continue
+            }
+            return bundleId
+        }
+        ShuoshuoSharedStore.appendDebugLog("pid resolve runningApplications no match pid=\(pid) count=\(apps.count)")
+        return nil
+    }
+
+    private static func processIdentifier(from object: NSObject) -> Int32? {
+        for selectorName in ["processIdentifier", "pid", "_pid"] {
+            let selector = NSSelectorFromString(selectorName)
+            guard object.responds(to: selector),
+                  let implementation = object.method(for: selector) else {
+                continue
+            }
+            typealias IntGetter = @convention(c) (AnyObject, Selector) -> Int32
+            let getter = unsafeBitCast(implementation, to: IntGetter.self)
+            let pid = getter(object, selector)
+            if pid > 1 { return pid }
+        }
+        return nil
+    }
+
+    private static func bundleIdentifierFromProcessPath(pid: Int32) -> String? {
+        var buffer = [CChar](repeating: 0, count: 4096)
+        let result = buffer.withUnsafeMutableBufferPointer { pointer -> Int32 in
+            guard let baseAddress = pointer.baseAddress else { return 0 }
+            return shuoshuo_proc_pidpath(pid, UnsafeMutableRawPointer(baseAddress), UInt32(pointer.count))
+        }
+        guard result > 0 else {
+            ShuoshuoSharedStore.appendDebugLog("pid resolve proc_pidpath unavailable pid=\(pid) result=\(result)")
+            return nil
+        }
+
+        let path = String(cString: buffer)
+        ShuoshuoSharedStore.appendDebugLog("pid resolve path pid=\(pid) path=\(path)")
+        guard let appBundleURL = appBundleURL(fromProcessPath: path) else { return nil }
+        guard let bundle = Bundle(url: appBundleURL),
+              let bundleId = bundle.bundleIdentifier,
+              isValidBundleId(bundleId) else {
+            ShuoshuoSharedStore.appendDebugLog("pid resolve bundle invalid path=\(appBundleURL.path)")
+            return nil
+        }
+        return bundleId
+    }
+
+    private static func appBundleURL(fromProcessPath path: String) -> URL? {
+        let components = path.split(separator: "/").map(String.init)
+        guard let appIndex = components.firstIndex(where: { $0.hasSuffix(".app") }) else {
+            return nil
+        }
+        let bundlePath = "/" + components.prefix(appIndex + 1).joined(separator: "/")
+        return URL(fileURLWithPath: bundlePath)
+    }
+
     private static func isLikelySafeToOpen(bundleId: String) -> Bool {
-        guard !bundleId.isEmpty else { return false }
-        guard !bundleId.hasPrefix("com.apple.") else { return false }
+        guard isValidBundleId(bundleId) else { return false }
         guard !excludedBundleIds.contains(bundleId) else { return false }
         return true
+    }
+
+    private static func isValidBundleId(_ bundleId: String) -> Bool {
+        let normalized = bundleId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty, normalized.contains(".") else { return false }
+        guard !normalized.contains("viewservice") else { return false }
+        guard !normalized.hasPrefix("com.hugoguan.shuoshuo") else { return false }
+        return normalized != "null" &&
+            normalized != "(null)" &&
+            normalized != "<null>" &&
+            normalized != "nil" &&
+            normalized != "<nil>"
     }
 }
 

@@ -9,8 +9,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "1.20"
-    CURRENT_PROJECT_VERSION: "21"
+    MARKETING_VERSION: "1.34"
+    CURRENT_PROJECT_VERSION: "35"
 
 # 若要启用生产级 WhisperKit 端侧转写，取消下方注释并重新运行 xcodegen：
 # packages:
@@ -26,13 +26,14 @@ targets:
       - path: Sources
     dependencies:
       - target: ShuoshuoKeyboard
+      - target: ShuoshuoWidget
     #   - package: WhisperKit
     info:
       path: Sources/App/Info.generated.plist
       properties:
         CFBundleDisplayName: 说说
-        CFBundleShortVersionString: "1.20"
-        CFBundleVersion: "21"
+        CFBundleShortVersionString: "1.34"
+        CFBundleVersion: "35"
         CFBundleURLTypes:
           - CFBundleURLName: com.hugoguan.shuoshuo.record
             CFBundleURLSchemes:
@@ -54,11 +55,13 @@ targets:
           - mobilenotes
         UIBackgroundModes:
           - audio
+          - picture-in-picture
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSMicrophoneUsageDescription: 需要使用麦克风录制您的语音，以便进行语音转写与归纳整理。
         NSSpeechRecognitionUsageDescription: 需要使用语音识别将您的语音转换为文字。音频默认在设备本地处理。
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hugoguan.shuoshuo
@@ -77,8 +80,8 @@ targets:
       path: KeyboardExtension/Info.generated.plist
       properties:
         CFBundleDisplayName: 说说
-        CFBundleShortVersionString: "1.20"
-        CFBundleVersion: "21"
+        CFBundleShortVersionString: "1.34"
+        CFBundleVersion: "35"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
@@ -94,4 +97,28 @@ targets:
         DEVELOPMENT_TEAM: 9U9ZZ34532
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: KeyboardExtension/ShuoshuoKeyboard.entitlements
+        SKIP_INSTALL: YES
+  ShuoshuoWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShuoshuoWidget
+        excludes:
+          - Info.plist
+      - path: Sources/LiveActivity
+    info:
+      path: ShuoshuoWidget/Info.generated.plist
+      properties:
+        CFBundleDisplayName: 说说灵动岛
+        CFBundleShortVersionString: "1.34"
+        CFBundleVersion: "35"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hugoguan.shuoshuo.widget
+        GENERATE_INFOPLIST_FILE: NO
+        DEVELOPMENT_TEAM: 9U9ZZ34532
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: ShuoshuoWidget/ShuoshuoWidget.entitlements
         SKIP_INSTALL: YES

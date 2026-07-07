@@ -1,5 +1,7 @@
 # 说说 — 录制后返回原宿主 App（设计文档）
 
+> Historical note: this document captures the v1.17/v1.18 design exploration. As of `v1.20`, production code no longer uses the `suspend` fallback; references to `perform("suspend")` below are historical context.
+
 - 日期：2026-06-25
 - 版本：v1.17（设计中将进入 v1.18）
 - 状态：待实施

@@ -1,6 +1,6 @@
 # Runbook
 
-Version: `v1.17`
+Version: `v1.34`
 
 ## Prerequisites
 
@@ -58,12 +58,13 @@ xcodebuild -project Shuoshuo.xcodeproj \
 9. Open Notes, Mail, WeChat, or any app with a text field.
 10. Switch to 说说 Keyboard and tap the mic button.
 11. Confirm iOS opens 说说 through `shuoshuo://record?autoStart=1` when standby is not active.
-12. In 说说, confirm "免跳转语音待机" becomes ready. The app writes a deferred keyboard recording request instead of recording immediately.
-13. Return to the original input field. If iOS returns to Home Screen, manually reopen the original host app and input field.
-14. Confirm the keyboard consumes the deferred request and starts recording after it becomes active.
-15. Tap again to stop; wait for ASR/polish.
-16. Return to the original text field and 说说 keyboard if iOS switched away.
-17. Confirm the keyboard automatically refreshes the latest status/result and auto-inserts the polished text when eligible.
+12. In 说说, confirm the app writes a deferred keyboard recording request immediately instead of recording in the foreground.
+13. Confirm the app attempts to return before standby preparation completes.
+14. If iOS still does not return to the original input field, manually reopen the original host app and input field.
+15. Confirm the keyboard consumes the deferred request and starts recording after it becomes active.
+16. Tap again to stop; wait for ASR/polish.
+17. Return to the original text field and 说说 keyboard if iOS switched away.
+18. Confirm the keyboard automatically refreshes the latest status/result and auto-inserts the polished text when eligible.
 
 Expected behavior:
 
@@ -71,18 +72,18 @@ Expected behavior:
 - Main app performs recording, ASR, and 说说/Typeless-style polishing.
 - App Group contains the latest result and processing status.
 - Keyboard displays processing errors if recording, ASR, LLM, or App Group save fails.
-- Current known failure: exact automatic return to the previous host input field is not guaranteed by iOS. See `docs/KNOWN_ISSUES.md`.
+- Current known failure: exact automatic return to the previous host input field is still not guaranteed by iOS even after the immediate-return fix. See `docs/KNOWN_ISSUES.md`.
 
 ## Release Sync
 
 ```bash
 git status --short
-git add .
-git commit -m "release: shuoshuo v1.17"
-git tag -a v1.17 -m "shuoshuo v1.17"
+git add README.md CHANGELOG.md docs project.yml Sources KeyboardExtension ShuoshuoWidget tests Shuoshuo.xcodeproj
+git commit -m "release: shuoshuo v1.34"
+git tag -a v1.34 -m "shuoshuo v1.34"
 git push origin main
-git push origin v1.17
-gh release create v1.17 --title "说说 v1.17" --notes-file docs/RELEASE_NOTES.md
+git push origin v1.34
+gh release create v1.34 --title "说说 v1.34" --notes-file docs/RELEASE_NOTES.md
 ```
 
 ## Packaging
@@ -140,4 +141,4 @@ If it persists:
 
 ### Typeless-like automatic return is not working
 
-This is the main unresolved product problem. The current app can attempt `shuoshuo://record?autoStart=1`, prepare standby, and defer recording to the keyboard, but it cannot reliably force iOS to return to the original host app and keep the original input session active. Treat this as an architecture/product research task, not a small bug.
+This is the main unresolved product problem. The current app can attempt `shuoshuo://record?autoStart=1`, request return immediately, prepare standby in parallel, and defer recording to the keyboard, but it still cannot reliably force iOS to return to the original host app and keep the original input session active. Treat this as an architecture/product research task, not a small bug.

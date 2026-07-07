@@ -1,6 +1,6 @@
 # Feature Map
 
-Version: `v1.17`
+Version: `v1.34`
 
 ## Implemented
 
@@ -28,21 +28,23 @@ Version: `v1.17`
 | App Group result/status sharing | Done | Main app and keyboard share standby/start/stop request timestamps, phase/status, result, and insertion tracking. |
 | Keyboard auto-insert | Partial | Keyboard can auto-insert latest finished text through `textDocumentProxy.insertText`; depends on keyboard being active again after processing. |
 | Haptic feedback | Done | Keyboard mic taps trigger iOS haptics for start/stop/warning states. |
+| Host PID diagnostics | Partial/usable | Keyboard records visible host PID values and main app attempts PID-to-bundle return resolution; still depends on private iOS runtime behavior. |
+| Live Activity status | Experimental | Live Activity / Dynamic Island state exists for voice sessions and is separate from the direct return-to-host path. |
+| PiP keep-alive | Experimental | PiP keep-alive manager exists as a second strategy and does not replace the direct return-to-host path. |
 
 ## Partial
 
 | Feature | Current Shape | Gap |
 |---|---|---|
-| Typeless-like launch/standby | Keyboard can request standby setup; main app defers recording until keyboard becomes active again | iOS may still return to Home Screen instead of the original host app/input field. |
-| Keyboard mic button | Opens main app through `shuoshuo://record?autoStart=1` when standby is not active; starts/stops via App Group when standby is active | `extensionContext.open` can return false; responder-chain and UIApplication runtime calls are host/iOS-policy dependent. |
+| Typeless-like launch/standby | Keyboard can request standby setup; main app writes deferred recording intent, records host PID when visible, and requests return immediately | iOS still may fail to reactivate the exact original host app/input field even though the app no longer forces a Home Screen fallback. |
+| Keyboard mic button | Opens main app through `shuoshuo://record?autoStart=1` when standby is not active; starts/stops via App Group when standby is active | `extensionContext.open` can return false; responder-chain, `UIApplication.open`, and host policy remain iOS-dependent. |
 | Voice standby | Uses background task + timer polling, no silent audio keep-alive | iOS may suspend polling in background; previous silent-audio strategy caused `OSStatus 560557684` audio-session contention. |
 | EN / Pinyin modes | Switches to next system keyboard | Cannot select a specific system keyboard. |
 | Red error display | Keyboard shows App Group `.error` status | Audio-session errors may still appear if real recording fails; next debugging should collect live device logs. |
 
 ## Not Yet Implemented
 
-- PiP continuous recording.
-- Reliable automatic return from main app to the exact previous host input field.
+- Fully reliable automatic return from main app to the exact previous host input field.
 - Commercial-keyboard-style voice standby that survives background suspension without audio-session contention.
 - App-aware tone profiles.
 - Translation mode.
@@ -52,7 +54,7 @@ Version: `v1.17`
 
 ## Product Priorities
 
-1. Validate or redesign the Typeless-like launch/return/standby flow.
+1. Validate or redesign the Typeless-like launch/return/standby flow around the new immediate-return strategy.
 2. Add live device logging around `AVAudioSession`, app lifecycle, extension open URL, and App Group timestamps.
 3. Validate Doubao and MiMo ASR with 20-30 second Chinese recordings on device.
 4. Improve Typeless-style output prompt quality with real recordings.

@@ -134,6 +134,20 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("方案", selection: $settings.voiceStandbyLaunchMode) {
+                        ForEach(VoiceStandbyLaunchMode.allCases) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(settings.voiceStandbyLaunchMode.detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("免跳转方案")
+                }
+
+                Section {
                     Button {
                         exportConfiguration()
                     } label: {

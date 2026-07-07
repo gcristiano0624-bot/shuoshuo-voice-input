@@ -1,6 +1,6 @@
 # Code Guide
 
-Version: `v1.17`
+Version: `v1.34`
 
 ## Source Layout
 
@@ -27,6 +27,8 @@ TypelessDemo/
 - `TypelessDemoApp.swift`: SwiftUI app entry for the Shuoshuo app target.
 - `AppSettings.swift`: persisted settings and factory methods for transcriber/polisher.
 - `DictationViewModel.swift`: orchestrates recording, transcription, polishing, and shared result saving.
+- `LiveActivityManager.swift`: starts and updates Live Activity state for voice sessions.
+- `PictureInPictureKeepAliveManager.swift`: experimental PiP keep-alive path, kept separate from direct return-to-host.
 - `Shuoshuo.entitlements`: App Group capability.
 
 ### `Sources/Audio`
@@ -59,12 +61,14 @@ TypelessDemo/
 
 ### `Sources/Shared`
 
-- `ShuoshuoSharedStore.swift`: App Group storage boundary. Stores standby/start/stop request timestamps, deferred keyboard recording request, processing phase/status, latest result, and auto-insert tracking.
+- `HostAppReturner.swift`: best-effort return-to-host logic, including LSApplicationWorkspace and PID-based bundle resolution.
+- `ShuoshuoSharedStore.swift`: App Group storage boundary. Stores standby/start/stop request timestamps, deferred keyboard recording request, `VoiceSession`, host PID, processing phase/status, latest result, and auto-insert tracking.
+- `VoiceSession.swift`: launch-session handoff model plus optional host PID and whitelist-based `ReturnTargetResolver`.
 - `PersonalDictionary.swift`: local personal dictionary and pending correction storage.
 
 ### `Sources/Views`
 
-- `ContentView.swift`: main UI, URL handling, voice standby polling, keyboard-triggered recording bridge.
+- `ContentView.swift`: main UI, URL handling, immediate return request for keyboard autoStart, voice standby polling, and keyboard-triggered recording bridge.
 - `SettingsView.swift`: cloud/ASR/model settings, personal dictionary entry, and config import/export.
 - `DictionaryManagerView.swift`: personal dictionary management UI.
 
@@ -83,6 +87,7 @@ TypelessDemo/
 - Do not reintroduce silent-audio standby without proving it does not recreate `OSStatus 560557684`.
 - Do not claim the Typeless-like automatic return flow is fully solved until it returns to the exact previous input field from at least Notes and WeChat on a real device.
 - For release changes, update `CHANGELOG.md`, `docs/RELEASE_NOTES.md`, `docs/AI_CONTEXT.md`, and `docs/KNOWN_ISSUES.md`.
+- If jump-back behavior changes, also sync `docs/DOCUMENTATION_INDEX.md`, `docs/FEATURE_MAP.md`, `docs/NEXT_STEPS.md`, and `docs/RUNBOOK.md`.
 
 ## Versioning Policy
 

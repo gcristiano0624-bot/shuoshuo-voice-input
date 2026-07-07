@@ -4,6 +4,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var settings = AppSettings()
     @StateObject private var vm: DictationViewModel
+    @ObservedObject private var pipKeepAlive = PictureInPictureKeepAliveManager.shared
     @State private var showSettings = false
     @State private var showStats = false
     @State private var handoffMessage: String?
@@ -15,6 +16,12 @@ struct ContentView: View {
     @State private var recordingRequestTracker = RecordingRequestTracker()
     @State private var lastStandbyHeartbeatAt: TimeInterval = 0
     @State private var shouldReturnToHostAfterStandby = false
+
+    @State private var snappedHostBundleIds: [String] = []
+    @State private var autoStartSessionId: String?
+    @State private var returnJumpScheduled = false
+    @State private var pendingAutoStartConsumeTask: Task<Void, Never>?
+
     @State private var showDictionaryManager = false
     /// 键盘传入 autoStart=1 时置 true：主 App 起完待机后只写入"回键盘后录音"标记，
     /// 真正录音等键盘重新出现在输入框后开始。
@@ -93,13 +100,13 @@ struct ContentView: View {
                 // 主 App 任何方式被切到 active（用户手动点图标 / 后台恢复 / deep link）
                 // 都检查持久标志，确保键盘埋下的"自动录音"诉求不会因为 iOS 拦截 deep link 而丢失。
                 if phase == .active {
-                    consumePendingAutoStartIfNeeded()
+                    schedulePendingAutoStartConsume(reason: "sceneActive")
                 }
             }
             .onAppear {
                 // 首次冷启动也消费一次。scenePhase=active 在冷启动时可能先于 onOpenURL，
                 // onAppear 至少能覆盖从键盘手动切 App 的情况。
-                consumePendingAutoStartIfNeeded()
+                schedulePendingAutoStartConsume(reason: "onAppear")
             }
             .onChange(of: voiceStandbyEnabled) { _, enabled in
                 if enabled {
@@ -109,9 +116,17 @@ struct ContentView: View {
                 }
             }
             .onAppear {
-                if voiceStandbyEnabled, standbyTimer == nil {
-                    voiceStandbyEnabled = false
+                if voiceStandbyEnabled && standbyTimer == nil && !shouldAutoStartRecording {
+                    startVoiceStandby()
                 }
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if settings.voiceStandbyLaunchMode == .floatingOverlay {
+                PiPKeepAliveHostView(manager: pipKeepAlive)
+                    .frame(width: 8, height: 8)
+                    .opacity(0.02)
+                    .allowsHitTesting(false)
             }
         }
     }
@@ -213,6 +228,18 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                     if let standbyWarning {
                         Text(standbyWarning)
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                    Text("当前方案：\(settings.voiceStandbyLaunchMode.displayName)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if settings.voiceStandbyLaunchMode == .floatingOverlay, pipKeepAlive.isActive {
+                        Text("PiP 保活已开启，回到输入框后键盘会直接接管录音。")
+                            .font(.footnote)
+                            .foregroundStyle(.blue)
+                    } else if settings.voiceStandbyLaunchMode == .floatingOverlay, let pipError = pipKeepAlive.lastErrorMessage {
+                        Text("PiP 保活未启动：\(pipError)")
                             .font(.footnote)
                             .foregroundStyle(.orange)
                     }
@@ -379,41 +406,92 @@ struct ContentView: View {
         guard url.scheme == "shuoshuo" else { return }
         let action = url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard action == "record" else { return }
+        pendingAutoStartConsumeTask?.cancel()
+        pendingAutoStartConsumeTask = nil
 
         // 解析 URL 参数：shuoshuo://record?autoStart=1 表示起完待机后返回，回到键盘再开始录音。
         let params = URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems ?? []
         let urlAutoStart = params.first { $0.name == "autoStart" }?.value == "1"
+        let urlSessionId = params.first { $0.name == "sessionId" }?.value
         // 持久标志优先，URL 参数次之；任一存在即触发自动录音。
         let autoStart = ShuoshuoSharedStore.consumeAutoStartRecordingRequested() || urlAutoStart
+
+        // 立即快照当前 runningApplications：deep link 唤起主 App 的瞬间，
+        // 键盘宿主 app 仍在 running 列表最前，此时快照最准确。
+        if autoStart {
+            snappedHostBundleIds = HostAppReturner.currentForegroundHostBundleIds()
+            autoStartSessionId = urlSessionId
+            returnJumpScheduled = false
+            ShuoshuoSharedStore.appendDebugLog("deepLink snapped hosts=\(snappedHostBundleIds) sessionId=\(urlSessionId ?? "nil")")
+        }
 
         shouldReturnToHostAfterStandby = AutoStartLaunchPolicy.shouldReturnToHost(.deepLink)
         shouldAutoStartRecording = autoStart
         voiceStandbyEnabled = true
-        startVoiceStandby()
-        prepareImmediateKeyboardReturnForAutoStartIfNeeded()
+        // autoStart 路径：由 prepareStandbyAndStartRecordingThenReturn() 统一处理待机+录音+返回，
+        // 不再额外调用 startVoiceStandby() 避免重复异步任务导致标志位竞争。
+        if autoStart {
+            prepareStandbyAndStartRecordingThenReturn()
+        } else {
+            startVoiceStandby()
+        }
         handoffMessage = autoStart
             ? "正在返回原输入框，回到 说说 键盘后会自动开始录音。"
             : "已开启语音待机。请回到原输入框，再点 说说 键盘麦克风开始说话。"
     }
 
-    /// 检查持久 autoStart 标志，若存在则：
-    /// 1. 立即开始 standby（若未运行）
-    /// 2. standby ready 后写入"键盘重新出现时开始录音"标记
-    /// 3. 尝试返回宿主，真正录音由键盘触发
-    /// 在 handleDeepLink、scenePhase=.active、onAppear 三处调用，
-    /// 确保无论 App 如何被拉起，键盘的"点麦克风就录音"承诺都能兑现。
+    private func schedulePendingAutoStartConsume(reason: String) {
+        pendingAutoStartConsumeTask?.cancel()
+        pendingAutoStartConsumeTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            ShuoshuoSharedStore.appendDebugLog("main delayed pending autoStart check reason=\(reason)")
+            consumePendingAutoStartIfNeeded()
+            pendingAutoStartConsumeTask = nil
+        }
+    }
+
     private func consumePendingAutoStartIfNeeded() {
         guard !vm.isRecording, !vm.isBusy else {
             ShuoshuoSharedStore.clearAutoStartRecordingRequested()
             return
         }
         guard ShuoshuoSharedStore.consumeAutoStartRecordingRequested() else { return }
-        ShuoshuoSharedStore.appendDebugLog("main consume pending autoStart, starting standby")
-        shouldReturnToHostAfterStandby = AutoStartLaunchPolicy.shouldReturnToHost(.pendingFlag)
+        ShuoshuoSharedStore.appendDebugLog("main consume pending autoStart (manual open path)")
+
+        if snappedHostBundleIds.isEmpty {
+            snappedHostBundleIds = HostAppReturner.currentForegroundHostBundleIds()
+            ShuoshuoSharedStore.appendDebugLog("main currentForegroundHostBundleIds=\(snappedHostBundleIds)")
+        }
+        if snappedHostBundleIds.isEmpty {
+            snappedHostBundleIds = HostAppReturner.previousForegroundHostBundleIds()
+            ShuoshuoSharedStore.appendDebugLog("main previousForegroundHostBundleIds=\(snappedHostBundleIds)")
+        }
+        if snappedHostBundleIds.isEmpty {
+            let allApps = HostAppReturner.allRunningApplications()
+            snappedHostBundleIds = allApps.filter {
+                $0 != "com.hugoguan.shuoshuo" &&
+                $0 != "com.hugoguan.shuoshuo.keyboard" &&
+                $0 != "com.apple.springboard" &&
+                $0 != "com.apple.splashboard"
+            }
+            ShuoshuoSharedStore.appendDebugLog("main allRunningApplications filtered=\(snappedHostBundleIds)")
+        }
+
+        if let firstHost = snappedHostBundleIds.first {
+            ShuoshuoSharedStore.recordHostBundleId(firstHost)
+            ShuoshuoSharedStore.appendDebugLog("main recorded host bundleId=\(firstHost)")
+        }
+
+        shouldReturnToHostAfterStandby = true
         shouldAutoStartRecording = true
+        returnJumpScheduled = false
         voiceStandbyEnabled = true
-        startVoiceStandby()
+
+        ShuoshuoSharedStore.updateStatus(.requested, message: "正在启动录音...")
+        beginStandbyBackgroundTask()
+        prepareStandbyAndStartRecordingThenReturn()
     }
 
     private func updateHandoffMessage(for stage: DictationViewModel.Stage) {
@@ -428,14 +506,45 @@ struct ContentView: View {
         }
     }
 
-    private func prepareImmediateKeyboardReturnForAutoStartIfNeeded() {
-        guard shouldAutoStartRecording, shouldReturnToHostAfterStandby else { return }
-        shouldAutoStartRecording = false
-        ShuoshuoSharedStore.appendDebugLog("standby autoStart immediate return requested")
-        ShuoshuoSharedStore.markKeyboardDeferredRecordingRequested()
-        ShuoshuoSharedStore.updateStatus(.standby, message: "正在返回原输入框。回到 说说 键盘后会自动开始录音。")
-        beginStandbyBackgroundTask()
-        returnToHostIfNeeded()
+    private func prepareStandbyAndStartRecordingThenReturn() {
+        guard shouldAutoStartRecording else { return }
+
+        isStartingStandby = true
+        let sessionId = autoStartSessionId ?? UUID().uuidString
+        autoStartSessionId = sessionId
+
+        Task { @MainActor in
+            let granted = await vm.recorder.requestPermission()
+            guard granted else {
+                isStartingStandby = false
+                ShuoshuoSharedStore.updateStatus(.error, message: "麦克风权限未授予。")
+                return
+            }
+            do {
+                recordingRequestTracker.beginSession(
+                    existingStart: ShuoshuoSharedStore.recordingRequestTimestamp(),
+                    existingStop: ShuoshuoSharedStore.recordingStopRequestTimestamp()
+                )
+                try vm.recorder.prepareForStandby()
+                isStartingStandby = false
+                ShuoshuoSharedStore.updateStatus(.standby, message: "准备就绪。")
+                ShuoshuoSharedStore.markStandbyHeartbeat()
+                beginStandbyBackgroundTask()
+                startStandbyPolling()
+                await startFloatingOverlayIfNeeded(reason: "autoStartStandby")
+
+                ShuoshuoSharedStore.appendDebugLog("autoStart standby prepared, deferring recording to keyboard")
+
+                shouldAutoStartRecording = false
+                ShuoshuoSharedStore.markKeyboardDeferredRecordingRequested()
+                ShuoshuoSharedStore.updateStatus(.standby, message: "语音待机已开启。回到输入框后会自动开始录音。")
+
+                returnToHostOrSuspend()
+            } catch {
+                isStartingStandby = false
+                ShuoshuoSharedStore.updateStatus(.error, message: "待机准备失败: \(error.localizedDescription)")
+            }
+        }
     }
 
     private func startVoiceStandby() {
@@ -450,7 +559,10 @@ struct ContentView: View {
                 ShuoshuoSharedStore.appendDebugLog("standby already running, defer autoStart to keyboard")
                 ShuoshuoSharedStore.markKeyboardDeferredRecordingRequested()
                 ShuoshuoSharedStore.updateStatus(.standby, message: "语音待机已开启。回到输入框后会自动开始录音。")
-                returnToHostIfNeeded()
+                Task { @MainActor in
+                    await startFloatingOverlayIfNeeded(reason: "standbyAlreadyRunningAutoStart")
+                    returnToHostOrSuspend()
+                }
             }
             return
         }
@@ -489,6 +601,7 @@ struct ContentView: View {
             ShuoshuoSharedStore.appendDebugLog("standby prepared")
             beginStandbyBackgroundTask()
             startStandbyPolling()
+            await startFloatingOverlayIfNeeded(reason: "voiceStandby")
             // autoStart 优先：主 App 只准备待机并写入"回键盘后录音"标记；
             // 真正录音必须等键盘重新出现在输入框后触发。
             if shouldAutoStartRecording {
@@ -496,17 +609,27 @@ struct ContentView: View {
                 ShuoshuoSharedStore.appendDebugLog("standby autoStart deferred to keyboard")
                 ShuoshuoSharedStore.markKeyboardDeferredRecordingRequested()
                 ShuoshuoSharedStore.updateStatus(.standby, message: "语音待机已开启。回到输入框后会自动开始录音。")
-                returnToHostIfNeeded()
+                returnToHostOrSuspend()
             } else if shouldReturnToHostAfterStandby {
-                returnToHostIfNeeded()
+                returnToHostOrSuspend()
             }
         }
     }
+
+    private func startFloatingOverlayIfNeeded(reason: String) async {
+        guard settings.voiceStandbyLaunchMode == .floatingOverlay else {
+            ShuoshuoSharedStore.appendDebugLog("pip skipped mode=returnToHost reason=\(reason)")
+            return
+        }
+        await pipKeepAlive.start(reason: reason)
+    }
+
     private func stopVoiceStandby() {
         standbyTimer?.invalidate()
         standbyTimer = nil
         isStartingStandby = false
         vm.recorder.stopStandby()
+        pipKeepAlive.stop(reason: "voiceStandbyDisabled")
         endStandbyBackgroundTask()
         if !vm.isRecording {
             ShuoshuoSharedStore.clearStandbyHeartbeat()
@@ -581,63 +704,117 @@ struct ContentView: View {
         standbyBackgroundTask = .invalid
     }
 
-    private func returnToHostIfNeeded() {
+    private func returnToHostOrSuspend() {
         guard shouldReturnToHostAfterStandby else { return }
         shouldReturnToHostAfterStandby = false
+        shouldAutoStartRecording = false
+        ShuoshuoSharedStore.appendDebugLog("executing returnToHostOrSuspend")
+        let didReturn = performReturnToHost()
 
-        let savedHost = ShuoshuoSharedStore.loadFreshHostBundleId()
-        ShuoshuoSharedStore.clearHostBundleId()
-        let session = ShuoshuoSharedStore.loadVoiceSession()
-
-        // 路径 A：优先使用 VoiceSession.candidateHost 的公开 URL scheme。
-        // 这是微信输入框场景最接近系统允许边界的回跳方式。
-        if URLSchemeReturner.bringHostToFrontByScheme(session: session) {
-            return
+        if !didReturn {
+            handleReturnFailure()
         }
 
-        // 路径 B：如果 session 没记录到候选宿主，但键盘扩展抓到了 bundleId，
-        // 先转换成白名单 scheme 再回跳，避免私用 API 误报成功却没有真正切回。
-        if let savedHost,
-           let hostKey = ReturnTargetResolver.hostKey(forBundleId: savedHost),
-           URLSchemeReturner.bringHostToFrontByScheme(session: sessionForReturn(hostKey: hostKey)) {
-            ShuoshuoSharedStore.appendDebugLog("return strategy=scheme-from-keyboard-bundle bundleId=\(savedHost)")
-            return
-        }
-
-        // 路径 C：键盘扩展在拉起主 App 之前用 LSApplicationWorkspace 私用 API
-        // 抓到的前台宿主 app bundleId（键盘扩展里类经常拿不到，但万一拿到了就用）。
-        if let host = savedHost, HostAppReturner.bringToFront(bundleId: host) {
-            ShuoshuoSharedStore.appendDebugLog("return strategy=lsworkspace-from-keyboard bundleId=\(host)")
-            return
-        }
-
-        // 路径 D：主 App 自己用 LSApplicationWorkspace 推断「前一个前台 app」。
-        // 键盘扩展里类经常拿不到，主 App application 进程里稳定可用。
-        if let previousHost = HostAppReturner.previousForegroundHostBundleIds().first {
-            if let hostKey = ReturnTargetResolver.hostKey(forBundleId: previousHost),
-               URLSchemeReturner.bringHostToFrontByScheme(session: sessionForReturn(hostKey: hostKey)) {
-                ShuoshuoSharedStore.appendDebugLog("return strategy=scheme-from-main-bundle bundleId=\(previousHost)")
-                return
-            }
-            if HostAppReturner.bringToFront(bundleId: previousHost) {
-                ShuoshuoSharedStore.appendDebugLog("return strategy=lsworkspace-from-main bundleId=\(previousHost)")
-                return
-            }
-        }
-
-        // 不再兜底 suspend。suspend 只能把说说最小化，用户会回到桌面而不是微信输入框。
-        ShuoshuoSharedStore.appendDebugLog("return strategy=unavailable savedHost=\(savedHost ?? "nil") sessionHost=\(session?.candidateHost ?? "nil")")
+        snappedHostBundleIds = []
     }
 
-    private func sessionForReturn(hostKey: String) -> VoiceSession {
-        VoiceSession(
-            sessionId: "return-\(hostKey)-\(Int(Date().timeIntervalSince1970))",
-            createdAt: Date().timeIntervalSince1970,
-            triggerSource: "app-return",
-            candidateHost: hostKey,
-            locale: nil,
-            selectedText: nil
-        )
+    private func handleReturnFailure() {
+        switch settings.voiceStandbyLaunchMode {
+        case .returnToHost:
+            standbyWarning = "没有识别到可回跳的宿主 App，已保持在说说，不再回到桌面。"
+            ShuoshuoSharedStore.appendDebugLog("return failed mode=returnToHost keep foreground")
+        case .floatingOverlay:
+            ShuoshuoSharedStore.appendDebugLog("return failed mode=floatingOverlay waiting for PiP before backgrounding")
+            Task { @MainActor in
+                let pipActivated = await pipKeepAlive.waitForActivation(timeout: 1.2)
+                guard pipActivated else {
+                    standbyWarning = "iOS 没有允许 PiP 保活启动，暂时无法自动回到原输入框。"
+                    ShuoshuoSharedStore.appendDebugLog("floatingOverlay PiP inactive, keep app foreground")
+                    return
+                }
+                ShuoshuoSharedStore.appendDebugLog("floatingOverlay PiP active, background app")
+                UIApplication.shared.perform(NSSelectorFromString("suspend"))
+            }
+        }
+    }
+
+    private func performReturnToHost() -> Bool {
+        let savedHost = ShuoshuoSharedStore.loadFreshHostBundleId()
+        let savedSession = ShuoshuoSharedStore.loadVoiceSession()
+        let savedHostPID = savedSession?.hostPID ?? ShuoshuoSharedStore.loadFreshHostProcessId()
+        let pidResolvedHost = savedHostPID.flatMap { HostAppReturner.bundleIdentifier(forProcessId: $0) }
+
+        ShuoshuoSharedStore.appendDebugLog("returnToHost attempts: savedHost=\(savedHost ?? "nil") savedPID=\(savedHostPID.map(String.init) ?? "nil") pidHost=\(pidResolvedHost ?? "nil") snapped=\(snappedHostBundleIds) sessionHost=\(savedSession?.candidateHost ?? "nil")")
+
+        var seenHostKeys = Set<String>()
+        var hostKeys: [String] = []
+        func appendHostKey(_ key: String?, source: String) {
+            guard let key = key?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                  !key.isEmpty,
+                  !seenHostKeys.contains(key) else {
+                return
+            }
+            seenHostKeys.insert(key)
+            hostKeys.append(key)
+            ShuoshuoSharedStore.appendDebugLog("return candidate hostKey=\(key) source=\(source)")
+        }
+
+        appendHostKey(savedSession?.candidateHost, source: "session")
+        if let savedHost {
+            appendHostKey(ReturnTargetResolver.hostKey(forBundleId: savedHost), source: "savedBundleId:\(savedHost)")
+        }
+        if let pidResolvedHost {
+            appendHostKey(ReturnTargetResolver.hostKey(forBundleId: pidResolvedHost), source: "pidBundleId:\(pidResolvedHost)")
+        }
+        for host in snappedHostBundleIds {
+            appendHostKey(ReturnTargetResolver.hostKey(forBundleId: host), source: "snappedBundleId:\(host)")
+        }
+
+        // 策略1：已知宿主 -> URL scheme。它不依赖 LSApplicationWorkspace 的枚举结果。
+        for hostKey in hostKeys {
+            let session = VoiceSession(
+                sessionId: autoStartSessionId ?? savedSession?.sessionId ?? UUID().uuidString,
+                createdAt: Date().timeIntervalSince1970,
+                triggerSource: "app-return",
+                candidateHost: hostKey,
+                hostPID: savedHostPID,
+                locale: nil,
+                selectedText: nil
+            )
+            if URLSchemeReturner.bringHostToFrontByScheme(session: session) {
+                ShuoshuoSharedStore.appendDebugLog("return strategy=urlScheme hostKey=\(hostKey)")
+                return true
+            }
+        }
+
+        // 策略2：键盘保存的bundleId -> LSApplicationWorkspace
+        if let host = savedHost, HostAppReturner.bringToFront(bundleId: host) {
+            ShuoshuoSharedStore.appendDebugLog("return strategy=savedHost-LSWorkspace")
+            return true
+        }
+
+        // 策略3：PID 反查出的 bundleId -> LSApplicationWorkspace
+        if let host = pidResolvedHost, HostAppReturner.bringToFront(bundleId: host) {
+            ShuoshuoSharedStore.appendDebugLog("return strategy=pidHost-LSWorkspace")
+            return true
+        }
+
+        // 策略4：快照的bundleId -> LSApplicationWorkspace
+        for host in snappedHostBundleIds {
+            if HostAppReturner.bringToFront(bundleId: host) {
+                ShuoshuoSharedStore.appendDebugLog("return strategy=snappedHost-LSWorkspace")
+                return true
+            }
+        }
+
+        // 策略5：系统 previous-app 导航动作。它不依赖宿主 bundleId，适合作为最后兜底。
+        if HostAppReturner.performSystemNavigationBackAction() {
+            ShuoshuoSharedStore.appendDebugLog("return strategy=systemNavigationBackAction")
+            return true
+        }
+
+        ShuoshuoSharedStore.appendDebugLog("return scheme skipped no candidate host")
+        return false
     }
 }
 

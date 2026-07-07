@@ -1,6 +1,6 @@
 # Architecture
 
-Version: `v1.17`
+Version: `v1.34`
 
 ## Purpose
 
@@ -8,7 +8,7 @@ Version: `v1.17`
 
 This split is required by iOS: third-party keyboard extensions cannot access the microphone and have strict memory limits.
 
-Current caveat: the project prepares voice standby through the main app and defers recording until the keyboard becomes active again. iOS still may not automatically return from the main app to the exact previous host input field.
+Current caveat: the project now requests return immediately, records any visible host PID, attempts PID-to-bundle return from the main app, and prepares voice standby while deferring recording until the keyboard becomes active again. iOS still may not automatically return from the main app to the exact previous host input field.
 
 ## Targets
 
@@ -25,6 +25,7 @@ Responsibilities:
 - Show raw and polished text.
 - Save latest result and processing status to App Group.
 - Maintain the current best-effort voice standby polling loop when enabled.
+- Attempt direct return-to-host through saved session candidates, PID resolution, and system-navigation fallback.
 
 ### ShuoshuoKeyboard
 
@@ -33,7 +34,7 @@ Keyboard Extension.
 Responsibilities:
 
 - Render 说说 voice-first keyboard panel.
-- Write standby/start/stop request timestamps into App Group.
+- Write standby/start/stop request timestamps, `VoiceSession`, and visible host PID into App Group.
 - Read latest processing status and polished result from App Group.
 - Insert latest finished text through `textDocumentProxy.insertText` when `ShuoshuoSharedStore.shouldAutoInsertLatestResult()` is true.
 - Delete through `textDocumentProxy.deleteBackward`.
@@ -45,6 +46,7 @@ Responsibilities:
 Keyboard Extension
 mic tap
   -> ShuoshuoSharedStore.markStandbyRequested / markRecordingRequested / markRecordingStopRequested
+  -> ShuoshuoSharedStore.saveVoiceSession
   -> shuoshuo://record?autoStart=1 launch attempt when standby is not active
 
 Main App
@@ -72,11 +74,12 @@ The current launch flow is best-effort:
 1. If the keyboard is idle, tapping the mic writes a standby request and tries to open `shuoshuo://record?autoStart=1`.
 2. The keyboard tries responder-chain `openURL:`, `UIApplication.openURL` runtime, modern `openURL:options:completionHandler:`, then `extensionContext.open`.
 3. The main app handles the URL or pending App Group flag and enables “免跳转语音待机”.
-4. Voice standby no longer uses silent audio playback because that caused `OSStatus 560557684` (`!int`) audio-session contention. It now uses a short background task plus timer polling.
-5. If this was an autoStart launch, the main app writes `keyboardDeferredRecordingRequestedAt` after standby is ready.
-6. When the keyboard becomes active again in the host input field, it consumes the deferred flag and writes `recordingRequestAt`.
-7. The main app polling loop starts real recording.
-8. Tapping again writes `recordingStopRequestAt`.
+4. If this was an autoStart launch, the main app writes `keyboardDeferredRecordingRequestedAt` immediately and requests return before standby preparation completes.
+5. Return attempts prefer saved session candidates, then PID-resolved bundle identifiers, then previous foreground candidates, then system-navigation fallback.
+6. Voice standby no longer uses silent audio playback because that caused `OSStatus 560557684` (`!int`) audio-session contention. It now uses a short background task plus timer polling.
+7. When the keyboard becomes active again in the host input field, it consumes the deferred flag and writes `recordingRequestAt`.
+8. The main app polling loop starts real recording.
+9. Tapping again writes `recordingStopRequestAt`.
 9. The main app stops recording, runs ASR and polishing, saves the result, and the keyboard auto-inserts.
 
 Known architectural gap: iOS does not expose a general third-party-keyboard API to programmatically return to the original host app after opening the containing app. Any future Typeless-like solution likely needs a different pattern such as PiP, a user-visible return flow, or deeper investigation into how commercial keyboards keep an active standby session.
@@ -116,6 +119,7 @@ Important shared state:
 - `recordingRequestAt`
 - `recordingStopRequestAt`
 - `keyboardDeferredRecordingRequestedAt`
+- `currentVoiceSession`
 - `insertedResultAt`
 - `phase`
 - `statusMessage`

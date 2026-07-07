@@ -25,75 +25,61 @@ struct AppSettingsBackup: Codable, Equatable {
     var mimoBaseURL: String
     var mimoAPIKey: String
     var mimoLanguage: String
+    var voiceStandbyLaunchMode: String?
+}
+
+enum VoiceStandbyLaunchMode: String, CaseIterable, Identifiable {
+    case returnToHost
+    case floatingOverlay
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .returnToHost:
+            return "返回宿主 App"
+        case .floatingOverlay:
+            return "浮层保活"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .returnToHost:
+            return "像豆包输入法一样，主 App 准备好待机后尝试直接回到原输入框。失败时不切到桌面。"
+        case .floatingOverlay:
+            return "通过 PiP 浮层保持主 App 后台待机，适合单独验证浮层保活方案。"
+        }
+    }
 }
 
 /// 应用设置（持久化到 UserDefaults）。云端 Key 仅存本地。
 final class AppSettings: ObservableObject {
-    @Published var useCloud: Bool {
-        didSet { defaults.set(useCloud, forKey: Keys.useCloud) }
-    }
-    @Published var locale: String {
-        didSet { defaults.set(locale, forKey: Keys.locale) }
-    }
-    @Published var scene: PolishScene {
-        didSet { defaults.set(scene.rawValue, forKey: Keys.scene) }
-    }
-    @Published var cloudBaseURL: String {
-        didSet { defaults.set(cloudBaseURL, forKey: Keys.cloudBaseURL) }
-    }
-    @Published var cloudAPIKey: String {
-        didSet { defaults.set(cloudAPIKey, forKey: Keys.cloudAPIKey) }
-    }
-    @Published var speechRecognitionModel: SpeechRecognitionModel {
-        didSet { defaults.set(speechRecognitionModel.rawValue, forKey: Keys.speechRecognitionModel) }
-    }
-    @Published var cloudPipelineMode: CloudPipelineMode {
-        didSet { defaults.set(cloudPipelineMode.rawValue, forKey: Keys.cloudPipelineMode) }
-    }
-    @Published var quickModel: String {
-        didSet { defaults.set(quickModel, forKey: Keys.quickModel) }
-    }
-    @Published var proModel: String {
-        didSet { defaults.set(proModel, forKey: Keys.proModel) }
-    }
-    @Published var doubaoAPIKey: String {
-        didSet { defaults.set(doubaoAPIKey, forKey: Keys.doubaoAPIKey) }
-    }
-    @Published var doubaoAuthMode: DoubaoAuthMode {
-        didSet { defaults.set(doubaoAuthMode.rawValue, forKey: Keys.doubaoAuthMode) }
-    }
-    @Published var doubaoAppID: String {
-        didSet { defaults.set(doubaoAppID, forKey: Keys.doubaoAppID) }
-    }
-    @Published var doubaoAccessToken: String {
-        didSet { defaults.set(doubaoAccessToken, forKey: Keys.doubaoAccessToken) }
-    }
-    @Published var doubaoASRMode: DoubaoASRMode {
-        didSet { defaults.set(doubaoASRMode.rawValue, forKey: Keys.doubaoASRMode) }
-    }
-    @Published var doubaoResourceID: String {
-        didSet { defaults.set(doubaoResourceID, forKey: Keys.doubaoResourceID) }
-    }
-    @Published var doubaoLanguage: ASRLanguage {
-        didSet { defaults.set(doubaoLanguage.rawValue, forKey: Keys.doubaoLanguage) }
-    }
-    @Published var doubaoEnableDDC: Bool {
-        didSet { defaults.set(doubaoEnableDDC, forKey: Keys.doubaoEnableDDC) }
-    }
-    @Published var doubaoHotwordTableName: String {
-        didSet { defaults.set(doubaoHotwordTableName, forKey: Keys.doubaoHotwordTableName) }
-    }
-    @Published var mimoBaseURL: String {
-        didSet { defaults.set(mimoBaseURL, forKey: Keys.mimoBaseURL) }
-    }
-    @Published var mimoAPIKey: String {
-        didSet { defaults.set(mimoAPIKey, forKey: Keys.mimoAPIKey) }
-    }
-    @Published var mimoLanguage: ASRLanguage {
-        didSet { defaults.set(mimoLanguage.rawValue, forKey: Keys.mimoLanguage) }
-    }
+    @Published var useCloud: Bool
+    @Published var locale: String
+    @Published var scene: PolishScene
+    @Published var cloudBaseURL: String
+    @Published var cloudAPIKey: String
+    @Published var speechRecognitionModel: SpeechRecognitionModel
+    @Published var cloudPipelineMode: CloudPipelineMode
+    @Published var quickModel: String
+    @Published var proModel: String
+    @Published var doubaoAPIKey: String
+    @Published var doubaoAuthMode: DoubaoAuthMode
+    @Published var doubaoAppID: String
+    @Published var doubaoAccessToken: String
+    @Published var doubaoASRMode: DoubaoASRMode
+    @Published var doubaoResourceID: String
+    @Published var doubaoLanguage: ASRLanguage
+    @Published var doubaoEnableDDC: Bool
+    @Published var doubaoHotwordTableName: String
+    @Published var mimoBaseURL: String
+    @Published var mimoAPIKey: String
+    @Published var mimoLanguage: ASRLanguage
+    @Published var voiceStandbyLaunchMode: VoiceStandbyLaunchMode
 
     private let defaults = UserDefaults.standard
+    private var cancellables = Set<AnyCancellable>()
 
     private enum Keys {
         static let useCloud = "useCloud"
@@ -118,6 +104,7 @@ final class AppSettings: ObservableObject {
         static let mimoBaseURL = "mimoBaseURL"
         static let mimoAPIKey = "mimoAPIKey"
         static let mimoLanguage = "mimoLanguage"
+        static let voiceStandbyLaunchMode = "voiceStandbyLaunchMode"
     }
 
     static let availableLocales: [(String, String)] = [
@@ -149,6 +136,101 @@ final class AppSettings: ObservableObject {
         self.mimoBaseURL = defaults.string(forKey: Keys.mimoBaseURL) ?? "https://api.xiaomimimo.com/v1"
         self.mimoAPIKey = defaults.string(forKey: Keys.mimoAPIKey) ?? ""
         self.mimoLanguage = ASRLanguage(rawValue: defaults.string(forKey: Keys.mimoLanguage) ?? "") ?? .zh
+        self.voiceStandbyLaunchMode = VoiceStandbyLaunchMode(rawValue: defaults.string(forKey: Keys.voiceStandbyLaunchMode) ?? "") ?? .returnToHost
+
+        setupPersistence()
+    }
+
+    /// 设置属性变化时自动持久化到 UserDefaults。
+    /// 使用 Combine 监听 @Published 属性变化，避免 @Published 与 didSet 冲突导致 UI 不刷新。
+    private func setupPersistence() {
+        $useCloud
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.useCloud) }
+            .store(in: &cancellables)
+
+        $locale
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.locale) }
+            .store(in: &cancellables)
+
+        $scene
+            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.scene) }
+            .store(in: &cancellables)
+
+        $cloudBaseURL
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.cloudBaseURL) }
+            .store(in: &cancellables)
+
+        $cloudAPIKey
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.cloudAPIKey) }
+            .store(in: &cancellables)
+
+        $speechRecognitionModel
+            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.speechRecognitionModel) }
+            .store(in: &cancellables)
+
+        $cloudPipelineMode
+            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.cloudPipelineMode) }
+            .store(in: &cancellables)
+
+        $quickModel
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.quickModel) }
+            .store(in: &cancellables)
+
+        $proModel
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.proModel) }
+            .store(in: &cancellables)
+
+        $doubaoAPIKey
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.doubaoAPIKey) }
+            .store(in: &cancellables)
+
+        $doubaoAuthMode
+            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.doubaoAuthMode) }
+            .store(in: &cancellables)
+
+        $doubaoAppID
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.doubaoAppID) }
+            .store(in: &cancellables)
+
+        $doubaoAccessToken
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.doubaoAccessToken) }
+            .store(in: &cancellables)
+
+        $doubaoASRMode
+            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.doubaoASRMode) }
+            .store(in: &cancellables)
+
+        $doubaoResourceID
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.doubaoResourceID) }
+            .store(in: &cancellables)
+
+        $doubaoLanguage
+            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.doubaoLanguage) }
+            .store(in: &cancellables)
+
+        $doubaoEnableDDC
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.doubaoEnableDDC) }
+            .store(in: &cancellables)
+
+        $doubaoHotwordTableName
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.doubaoHotwordTableName) }
+            .store(in: &cancellables)
+
+        $mimoBaseURL
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.mimoBaseURL) }
+            .store(in: &cancellables)
+
+        $mimoAPIKey
+            .sink { [weak self] in self?.defaults.set($0, forKey: Keys.mimoAPIKey) }
+            .store(in: &cancellables)
+
+        $mimoLanguage
+            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.mimoLanguage) }
+            .store(in: &cancellables)
+
+        $voiceStandbyLaunchMode
+            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.voiceStandbyLaunchMode) }
+            .store(in: &cancellables)
     }
 
     func exportConfigurationData() throws -> Data {
@@ -187,7 +269,8 @@ final class AppSettings: ObservableObject {
             doubaoHotwordTableName: doubaoHotwordTableName,
             mimoBaseURL: mimoBaseURL,
             mimoAPIKey: mimoAPIKey,
-            mimoLanguage: mimoLanguage.rawValue
+            mimoLanguage: mimoLanguage.rawValue,
+            voiceStandbyLaunchMode: voiceStandbyLaunchMode.rawValue
         )
     }
 
@@ -213,7 +296,7 @@ final class AppSettings: ObservableObject {
         mimoBaseURL = backup.mimoBaseURL
         mimoAPIKey = backup.mimoAPIKey
         mimoLanguage = ASRLanguage(rawValue: backup.mimoLanguage) ?? .zh
-        defaults.synchronize()
+        voiceStandbyLaunchMode = VoiceStandbyLaunchMode(rawValue: backup.voiceStandbyLaunchMode ?? "") ?? .returnToHost
     }
 
     func makePolisher() -> Polisher {

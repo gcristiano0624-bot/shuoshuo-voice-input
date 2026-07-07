@@ -5,6 +5,7 @@ struct VoiceSession: Codable, Equatable {
     var createdAt: TimeInterval
     var triggerSource: String
     var candidateHost: String?
+    var hostPID: Int32?
     var locale: String?
     var selectedText: String?
 }
