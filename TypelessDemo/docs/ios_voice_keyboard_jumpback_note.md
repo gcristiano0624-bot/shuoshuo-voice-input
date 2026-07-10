@@ -1,5 +1,34 @@
 # iOS 语音输入法跳转与驻留技术设计文档
 
+## 0. 说说 v2.1 实现口径
+
+本版本已按飞书文档里的核心思路更新，但实现时刻意保留 iOS 能力边界：
+
+- 键盘扩展不录音，只负责写入会话、宿主线索和打开容器 App。
+- 容器 App 负责待机、录音、ASR、Live Activity / PiP 相关驻留实验，以及返回宿主尝试。
+- 宿主识别采用多级 best-effort 链路：
+  1. KVC 读取 `_hostBundleID`、`__hostBundleIdentifier` 等运行时字段。
+  2. audit token 读取 signing identifier。
+  3. audit token 读取 `application-identifier` / `com.apple.application-identifier` entitlement。
+  4. `_hostPID` -> `LSApplicationWorkspace.runningApplications` / `proc_pidpath`。
+  5. `_hostPID` -> `proc_name` -> 常见宿主 hostKey 映射。
+- 返回宿主采用 App Store 相对安全的白名单 URL scheme 路径，例如 `weixin://`、`mobilenotes://`、`feishu://`、`xhsdiscover://`。
+- 直接返回宿主失败时，保持在说说并记录日志；不再把 `UIApplication.shared.perform(Selector("suspend"))` / 回桌面作为直接方案兜底。
+- PiP、Live Activity、灵动岛驻留是第二套驻留能力，不替代“拉起后返回宿主 App”的主方案。
+
+下一轮测试应重点查看日志里是否出现：
+
+```text
+keyboard host bundleId=... source=kvc
+keyboard audit token signingIdentifier=...
+keyboard audit token entitlement appIdentifier=...
+keyboard captured host PID=...
+keyboard resolved host PID=... processName=... hostKey=...
+returnToHost candidates ... pidName=...
+returnToHost attempts ...
+return failed mode=standbyReturn keep foreground
+```
+
 ## 1. 目标
 
 本文档用于指导实现 iOS 语音输入法中的以下链路：
@@ -8,7 +37,7 @@
 2. 点击输入法中的“说话”按钮。
 3. 输入法快速拉起容器 App。
 4. 容器 App 启动录音 / 识别，并在 Dynamic Island 显示持续状态。[cite:28]
-5. 容器 App 尝试返回目标宿主 App；若无法确定目标，则进入降级路径。[cite:12][cite:16]
+5. 容器 App 尝试返回目标宿主 App；若无法确定目标，则保留在说说并提示/记录原因，不直接回桌面。[cite:12][cite:16]
 
 **注意：** iOS Custom Keyboard 没有公开 API 能通用识别当前宿主 App，也没有官方“返回上一个宿主 App”的能力。[cite:26][cite:12]
 
@@ -28,7 +57,7 @@
 - 支持容器 App 启动录音 / ASR。
 - 支持容器 App 启动 Live Activity 并在 Dynamic Island 驻留状态。[cite:28]
 - 支持对少量高频 App 做 URL Scheme 白名单回跳。[cite:12][cite:16]
-- 对无法回跳的宿主 App 提供明确降级策略。
+- 对无法回跳的宿主 App 提供明确降级策略：保留在说说、展示提示、记录可诊断日志。
 
 ### 2.3 不作为目标的能力
 
@@ -68,7 +97,7 @@ Containing App
   -> start Live Activity
   -> resolve return target
   -> if known target: open target scheme
-  -> else: fallback
+  -> else: keep foreground and log reason
 ```
 
 ## 4. 关键时序
@@ -86,7 +115,7 @@ Keyboard Extension
      - sessionId
      - createdAt
      - triggerSource=keyboard
-     - candidateHost (可选)
+     - candidateHost (来自 KVC / audit token / PID / process-name 的 best-effort 结果，可选)
   3. 调用 extensionContext.open(myapp://voice/start?sessionId=...)
 
 Containing App
@@ -175,8 +204,8 @@ final class KeyboardVoiceCoordinator {
 #### 实现要点
 
 - 不在扩展里承担完整录音引擎主逻辑。
-- 不依赖获取宿主 App bundle id。
-- `candidateHost` 只能来自你自己的规则推断，不应假设一定准确。[cite:12]
+- 不把获取宿主 App bundle id 视为稳定系统能力。
+- `candidateHost` 只能来自 KVC、audit token、PID、process-name 或你自己的规则推断，不应假设一定准确。[cite:12]
 
 ### 5.2 Containing App
 

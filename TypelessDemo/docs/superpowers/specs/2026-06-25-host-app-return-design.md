@@ -1,6 +1,6 @@
 # 说说 — 录制后返回原宿主 App（设计文档）
 
-> Historical note: this document captures the v1.17/v1.18 design exploration. As of `v1.20`, production code no longer uses the `suspend` fallback; references to `perform("suspend")` below are historical context.
+> Historical note: this document captures the v1.17/v1.18 design exploration. As of `v1.20`, production code no longer uses the `suspend` fallback; as of `v2.1`, the active implementation follows the Feishu-aligned KVC/audit/PID/process-name host detection plus whitelist URL-scheme return path. References to `perform("suspend")` and “回桌面” below are historical context only.
 
 - 日期：2026-06-25
 - 版本：v1.17（设计中将进入 v1.18）

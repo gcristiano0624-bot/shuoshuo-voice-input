@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## v2.1 - 2026-07-10
+
+### Added
+
+- 按飞书技术文档补齐键盘侧宿主识别链路：新增 `_hostBundleID` / `__hostBundleIdentifier` 等 KVC 字段探测。
+- audit token 识别从 signing identifier 扩展到 `application-identifier` / `com.apple.application-identifier` entitlement，便于在系统拒绝签名读取时继续留痕。
+- PID 路径新增 `proc_name` 进程名读取，并把微信、备忘录、飞书、小红书等常见进程名映射为回跳候选。
+- 主 App 回跳日志新增 PID 进程名和 hostKey 候选，便于区分“没识别到宿主”和“识别到但 scheme 打不开”。
+
+### Changed
+
+- 工程版本更新为 `2.1`，构建号更新为 `39`。
+- 合并“后台待机”和“返回宿主实验”的可见入口为“免跳转待机”：两个旧枚举值仍兼容历史设置，但设置页只展示一个主方案。
+- 直接返回宿主方案失败时保留在说说并记录原因，不再自动 `suspend` 到桌面；PiP/浮层仍作为独立驻留方案存在。
+- README、技术文档、发布说明、AI 交接文档和问题清单已按飞书方案重新对齐。
+
+### Verified
+
+- `AudioWriterRegressionTests` 通过，覆盖 KVC 宿主识别、audit entitlement 解析、PID 进程名映射和模式合并。
+- `xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -destination 'generic/platform=iOS' -configuration Debug build` 通过。
+- 真机 Debug 构建与安装目标：`HUGO's iPhone Pro Max`。
+
 ## v1.34 - 2026-07-07
 
 ### Added

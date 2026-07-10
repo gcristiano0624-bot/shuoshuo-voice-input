@@ -60,4 +60,24 @@ struct ReturnTargetResolver {
         if normalized == "com.apple.mobilenotes" { return "notes" }
         return nil
     }
+
+    static func hostKey(forProcessName processName: String) -> String? {
+        let normalized = processName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        guard !normalized.isEmpty else { return nil }
+        if normalized.contains("wechat") || normalized.contains("weixin") || normalized == "微信" { return "weixin" }
+        if normalized.contains("mobileqq") || normalized == "qq" { return "qq" }
+        if normalized.contains("dingtalk") { return "dingtalk" }
+        if normalized.contains("lark") || normalized.contains("feishu") { return "feishu" }
+        if normalized.contains("slack") { return "slack" }
+        if normalized.contains("telegram") { return "telegram" }
+        if normalized.contains("weibo") { return "weibo" }
+        if normalized.contains("aweme") || normalized.contains("douyin") { return "douyin" }
+        if normalized.contains("xiaohongshu") || normalized.contains("xhs") || normalized.contains("discover") { return "xiaohongshu" }
+        if normalized.contains("bili") { return "bilibili" }
+        if normalized.contains("mail") { return "mail" }
+        if normalized.contains("mobilenotes") || normalized == "notes" { return "notes" }
+        return nil
+    }
 }

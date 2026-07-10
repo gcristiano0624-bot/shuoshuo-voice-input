@@ -1,6 +1,6 @@
 # Architecture
 
-Version: `v1.34`
+Version: `v2.1`
 
 ## Purpose
 
@@ -8,7 +8,7 @@ Version: `v1.34`
 
 This split is required by iOS: third-party keyboard extensions cannot access the microphone and have strict memory limits.
 
-Current caveat: the project now requests return immediately, records any visible host PID, attempts PID-to-bundle return from the main app, and prepares voice standby while deferring recording until the keyboard becomes active again. iOS still may not automatically return from the main app to the exact previous host input field.
+Current caveat: the project now requests return immediately, records any visible host bundle/PID/process-name clues, attempts whitelist URL-scheme return from the main app, and prepares voice standby while deferring recording until the keyboard becomes active again. iOS still may not automatically return from the main app to the exact previous host input field.
 
 ## Targets
 
@@ -25,7 +25,7 @@ Responsibilities:
 - Show raw and polished text.
 - Save latest result and processing status to App Group.
 - Maintain the current best-effort voice standby polling loop when enabled.
-- Attempt direct return-to-host through saved session candidates, PID resolution, and system-navigation fallback.
+- Attempt direct return-to-host through saved session candidates, KVC host identifiers, audit-token identifiers, PID resolution, PID process-name mapping, and known URL schemes.
 
 ### ShuoshuoKeyboard
 
@@ -34,7 +34,7 @@ Keyboard Extension.
 Responsibilities:
 
 - Render 说说 voice-first keyboard panel.
-- Write standby/start/stop request timestamps, `VoiceSession`, and visible host PID into App Group.
+- Write standby/start/stop request timestamps, `VoiceSession`, and visible host bundle/PID/process-name clues into App Group.
 - Read latest processing status and polished result from App Group.
 - Insert latest finished text through `textDocumentProxy.insertText` when `ShuoshuoSharedStore.shouldAutoInsertLatestResult()` is true.
 - Delete through `textDocumentProxy.deleteBackward`.
@@ -67,7 +67,7 @@ ShuoshuoSharedStore.loadStatus/loadResult
   -> textDocumentProxy.insertText
 ```
 
-## Launch / Standby Architecture
+## Launch / Standby / Return Architecture
 
 The current launch flow is best-effort:
 
@@ -75,14 +75,14 @@ The current launch flow is best-effort:
 2. The keyboard tries responder-chain `openURL:`, `UIApplication.openURL` runtime, modern `openURL:options:completionHandler:`, then `extensionContext.open`.
 3. The main app handles the URL or pending App Group flag and enables “免跳转语音待机”.
 4. If this was an autoStart launch, the main app writes `keyboardDeferredRecordingRequestedAt` immediately and requests return before standby preparation completes.
-5. Return attempts prefer saved session candidates, then PID-resolved bundle identifiers, then previous foreground candidates, then system-navigation fallback.
+5. Return attempts prefer saved session candidates, KVC host bundle identifiers, audit-token identifiers, PID-resolved bundle identifiers, PID process-name host keys, and previous foreground candidates.
 6. Voice standby no longer uses silent audio playback because that caused `OSStatus 560557684` (`!int`) audio-session contention. It now uses a short background task plus timer polling.
 7. When the keyboard becomes active again in the host input field, it consumes the deferred flag and writes `recordingRequestAt`.
 8. The main app polling loop starts real recording.
 9. Tapping again writes `recordingStopRequestAt`.
 9. The main app stops recording, runs ASR and polishing, saves the result, and the keyboard auto-inserts.
 
-Known architectural gap: iOS does not expose a general third-party-keyboard API to programmatically return to the original host app after opening the containing app. Any future Typeless-like solution likely needs a different pattern such as PiP, a user-visible return flow, or deeper investigation into how commercial keyboards keep an active standby session.
+Known architectural gap: iOS does not expose a general third-party-keyboard API to programmatically return to the original host app after opening the containing app. The direct-return path therefore follows the Feishu document's best-effort model: capture host clues in the keyboard, persist them through App Group, map them to known URL schemes in the containing app, and fail visibly without jumping to the Home Screen when no returnable host is known. PiP/Live Activity/floating standby remains a separate keep-alive path and should not be conflated with direct return.
 
 ## Cloud Model Architecture
 

@@ -41,6 +41,11 @@ enum AudioWriterRegressionTests {
         try hostAppReturnerRejectsEmptyAndSystemBundleIds()
         try hostAppReturnerForegroundListNeverContainsSelfBundleId()
         try hostAppReturnerCanResolveBundleIdFromPID()
+        try hostAppReturnerCanResolveProcessNameFromPID()
+        try keyboardResolvesDetectedHostPIDBeforeSavingSession()
+        try keyboardResolvesHostBundleIdFromAuditToken()
+        try keyboardUsesHostBundleIDKVCProbe()
+        try standbyAndReturnModesAreMergedInSettings()
         try voiceSessionCarriesCandidateHostForReturnResolver()
         try returnTargetResolverOnlyOpensWhitelistedCandidateHost()
         try urlSchemeReturnerDoesNotBlindlyOpenFallbackApps()
@@ -687,10 +692,139 @@ enum AudioWriterRegressionTests {
               returnerSource.contains("proc_pidpath"),
               returnerSource.contains("processIdentifier(from:"),
               viewSource.contains("loadFreshHostProcessId"),
+              viewSource.contains("appendReturnDiagnostics"),
               viewSource.contains("return strategy=pidHost-LSWorkspace"),
               keyboardSource.contains("recordHostProcessId"),
+              keyboardSource.contains("beginHostAppLaunchAttempt"),
               keyboardSource.contains("detectedHostPID") else {
             throw TestFailure("返回宿主缺少 hostPID 记录和 PID -> bundleId 反查路径")
+        }
+    }
+
+    private static func keyboardResolvesDetectedHostPIDBeforeSavingSession() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let keyboardSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("KeyboardExtension/KeyboardViewController.swift"),
+            encoding: .utf8
+        )
+
+        guard let pidResolution = keyboardSource.range(of: "HostAppReturner.bundleIdentifier(forProcessId:"),
+              let sessionCreation = keyboardSource.range(of: "let session = VoiceSession("),
+              pidResolution.lowerBound < sessionCreation.lowerBound,
+              keyboardSource.contains("keyboard resolved host PID") else {
+            throw TestFailure("键盘拿到宿主 PID 后没有在保存会话前解析 bundleId")
+        }
+    }
+
+    private static func hostAppReturnerCanResolveProcessNameFromPID() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let returnerSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Shared/HostAppReturner.swift"),
+            encoding: .utf8
+        )
+        let voiceSessionSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Shared/VoiceSession.swift"),
+            encoding: .utf8
+        )
+        let contentSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Views/ContentView.swift"),
+            encoding: .utf8
+        )
+
+        guard returnerSource.contains("proc_name"),
+              returnerSource.contains("processName(forProcessId"),
+              voiceSessionSource.contains("hostKey(forProcessName"),
+              contentSource.contains("pidProcessName") else {
+            throw TestFailure("返回宿主缺少 PID -> processName -> hostKey 兜底路径")
+        }
+    }
+
+    private static func keyboardResolvesHostBundleIdFromAuditToken() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let keyboardSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("KeyboardExtension/KeyboardViewController.swift"),
+            encoding: .utf8
+        )
+
+        guard keyboardSource.contains("hostBundleIdFromAuditToken"),
+              keyboardSource.contains("auditTokenIvarValues"),
+              keyboardSource.contains("SecTaskCreateWithAuditToken"),
+              keyboardSource.contains("SecTaskCopySigningIdentifier"),
+              keyboardSource.contains("SecTaskCopyValueForEntitlement"),
+              keyboardSource.contains("keyboard auditToken appId") else {
+            throw TestFailure("键盘缺少通过 _hostAuditToken 解析宿主 signing identifier 的路径")
+        }
+
+        guard let runtimeResolution = keyboardSource.range(of: "if let bundleId = hostBundleIdFromKeyboardRuntime(excluding: excludedBundleIds)"),
+              let workspaceFallback = keyboardSource.range(of: "guard let workspace = lsApplicationWorkspace() else { return nil }") else {
+            throw TestFailure("键盘运行时宿主解析路径没有放在 LSApplicationWorkspace 兜底之前")
+        }
+        guard runtimeResolution.lowerBound < workspaceFallback.lowerBound else {
+            throw TestFailure("键盘应先尝试运行时宿主解析，再进入 LSApplicationWorkspace 兜底")
+        }
+
+        guard let auditTokenResolution = keyboardSource.range(of: "if let bundleId = hostBundleIdFromAuditToken(in: roots"),
+              let runtimeFailure = keyboardSource.range(of: "keyboard runtime host bundleId unavailable") else {
+            throw TestFailure("键盘 audit token 解析路径没有接入运行时宿主解析")
+        }
+        guard auditTokenResolution.lowerBound < runtimeFailure.lowerBound else {
+            throw TestFailure("键盘运行时宿主解析失败前应先尝试 audit token")
+        }
+    }
+
+    private static func keyboardUsesHostBundleIDKVCProbe() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let keyboardSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("KeyboardExtension/KeyboardViewController.swift"),
+            encoding: .utf8
+        )
+
+        guard keyboardSource.contains("kvcHostIdentifierValues"),
+              keyboardSource.contains("\"_hostBundleID\""),
+              keyboardSource.contains("\"__hostBundleIdentifier\""),
+              keyboardSource.contains("keyboard host bundleId=\\(bundleId) source=\\(source).kvc") else {
+            throw TestFailure("键盘缺少文档建议的 _hostBundleID KVC 强探测路径")
+        }
+    }
+
+    private static func standbyAndReturnModesAreMergedInSettings() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let settingsSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/App/AppSettings.swift"),
+            encoding: .utf8
+        )
+        let settingsViewSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Views/SettingsView.swift"),
+            encoding: .utf8
+        )
+        let contentSource = try String(
+            contentsOf: projectRoot.appendingPathComponent("Sources/Views/ContentView.swift"),
+            encoding: .utf8
+        )
+
+        guard settingsSource.contains("visibleCases"),
+              settingsSource.contains("return VoiceStandbyLaunchMode.backgroundStandby.rawValue"),
+              settingsSource.contains("case .returnToHost:"),
+              settingsSource.contains("return .backgroundStandby"),
+              settingsViewSource.contains("VoiceStandbyLaunchMode.visibleCases") else {
+            throw TestFailure("后台待机和返回宿主实验没有在设置层合并")
+        }
+
+        guard contentSource.contains("case .backgroundStandby, .returnToHost:"),
+              contentSource.contains("return true"),
+              contentSource.contains("return failed mode=standbyReturn keep foreground"),
+              contentSource.contains("pip skipped mode=standbyReturn") else {
+            throw TestFailure("合并后的免跳转待机没有统一尝试自动回宿主")
         }
     }
 
@@ -799,7 +933,8 @@ enum AudioWriterRegressionTests {
             encoding: .utf8
         )
 
-        guard source.contains("return failed mode=returnToHost keep foreground"),
+        guard source.contains("return failed mode=standbyReturn keep foreground"),
+              source.contains("case .backgroundStandby, .returnToHost:"),
               source.contains("case .floatingOverlay:"),
               source.contains("NSSelectorFromString(\"suspend\")") else {
             throw TestFailure("返回宿主失败和浮层方案没有被拆成两个独立分支")

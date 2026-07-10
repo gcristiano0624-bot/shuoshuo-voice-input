@@ -1,14 +1,14 @@
 # Next Steps
 
-Version: `v1.34`
+Version: `v2.1`
 
 ## Highest Priority
 
 1. **Validate or redesign the host-app return flow**
-   - Current state: keyboard can request main-app standby setup; main app now requests return immediately, uses saved host PID when available, and defers actual recording until the keyboard becomes active again.
-   - Remaining failure: iOS may still leave the user in 说说 or fail to restore the exact original host input field even without the old `suspend` fallback.
-   - Next log target: confirm whether `pid resolve runningApplications` or `pid resolve proc_pidpath` can map the saved `_hostPID` to a valid third-party bundle id on the user's device.
-   - Verify whether commercial apps are using PiP, background audio, notification/Live Activity, private entitlement, or a UX workaround.
+   - Current state: keyboard can request main-app standby setup; main app requests return immediately, uses Feishu-aligned host clues when available, and defers actual recording until the keyboard becomes active again.
+   - Remaining failure: iOS may still leave the user in 说说 or fail to restore the exact original host input field even without the old Home Screen fallback.
+   - Next log target: confirm whether KVC host id, audit token, `_hostPID`, `proc_pidpath`, or `proc_name` can produce a valid return host on the user's device.
+   - Verify whether commercial apps are using URL scheme return, private entitlement, app-specific handoff, PiP/Live Activity as a separate mode, or a UX workaround.
    - Decide whether the product should keep chasing exact behavior or ship a constrained fallback: open main app, record, return manually, auto-insert from keyboard.
    - Validate across WeChat, Notes, Mail, Safari, and other host apps; keep the debug logs for URL open result, app lifecycle events, standby polling, deferred recording flag, recording start/stop, and auto-insert.
 
@@ -20,7 +20,7 @@ Version: `v1.34`
 3. **Real device validation**
    - Confirm both bundle IDs have App Group `group.com.hugoguan.shuoshuo`.
    - Confirm 说说 keyboard is enabled with Full Access.
-   - Verify `shuoshuo://record?autoStart=1` opens the main app from Notes, Mail, WeChat, and other host apps.
+   - Verify `shuoshuo://record?autoStart=1` opens the main app from Notes, Mail, WeChat, Feishu, Xiaohongshu, and other host apps.
    - Verify the app attempts return before standby preparation completes.
    - Verify the main app writes result and status to App Group.
    - Verify the keyboard auto-refreshes and auto-inserts only after a result newer than the request timestamp exists.
@@ -49,7 +49,7 @@ Version: `v1.34`
 - App-aware tone profiles.
 - Translation mode.
 - Voice edit mode for selected text.
-- PiP continuous recording or keep-alive mode.
+- PiP continuous recording or keep-alive mode, kept separate from direct return-to-host.
 
 ## Engineering Quality
 

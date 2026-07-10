@@ -157,6 +157,8 @@ enum ShuoshuoSharedStore {
         static let lastHostRecordedAt = "shared.lastHostRecordedAt"
         static let lastHostPID = "shared.lastHostPID"
         static let lastHostPIDRecordedAt = "shared.lastHostPIDRecordedAt"
+        static let lastReturnDiagnostics = "shared.lastReturnDiagnostics"
+        static let lastReturnDiagnosticsAt = "shared.lastReturnDiagnosticsAt"
         static let currentVoiceSession = "voice.current.session"
     }
 
@@ -479,6 +481,23 @@ enum ShuoshuoSharedStore {
     }
 
     @discardableResult
+    static func appendReturnDiagnostics(_ message: String) -> Bool {
+        guard let defaults else { return false }
+        let now = Date().timeIntervalSince1970
+        var diagnostics = defaults.stringArray(forKey: Keys.lastReturnDiagnostics) ?? []
+        let timestamp = Date().formatted(date: .omitted, time: .standard)
+        diagnostics.append("\(timestamp) \(message)")
+        if diagnostics.count > 80 {
+            diagnostics.removeFirst(diagnostics.count - 80)
+        }
+        defaults.set(diagnostics, forKey: Keys.lastReturnDiagnostics)
+        defaults.set(now, forKey: Keys.lastReturnDiagnosticsAt)
+        appendDebugLog(message, defaults: defaults)
+        defaults.synchronize()
+        return true
+    }
+
+    @discardableResult
     static func markLatestResultInserted() -> Bool {
         guard let defaults, let result = loadResult() else { return false }
         defaults.set(result.updatedAt.timeIntervalSince1970, forKey: Keys.insertedResultAt)
@@ -519,10 +538,12 @@ enum ShuoshuoSharedStore {
         log.append(line)
         times.append(now)
 
-        // 硬上限保护，避免极端情况下无限增长。
-        if log.count > 400 {
-            log.removeFirst(log.count - 400)
-            times.removeFirst(times.count - 400)
+        // 硬上限保护，避免极端情况下无限增长。上限要足够覆盖一次完整
+        // “键盘拉起主 App -> 回宿主 -> 录音/ASR”链路，否则 ASR 帧会挤掉回跳诊断。
+        let hardLimit = 1_200
+        if log.count > hardLimit {
+            log.removeFirst(log.count - hardLimit)
+            times.removeFirst(times.count - hardLimit)
         }
 
         defaults.set(log, forKey: Keys.debugLog)
@@ -559,6 +580,7 @@ enum ShuoshuoSharedStore {
     static func recordHostBundleId(_ bundleId: String) -> Bool {
         guard let defaults, isValidHostBundleId(bundleId) else {
             appendDebugLog("host bundleId rejected value=\(bundleId)")
+            clearHostBundleId()
             return false
         }
         defaults.set(bundleId, forKey: Keys.lastHostBundleId)
@@ -571,16 +593,36 @@ enum ShuoshuoSharedStore {
     /// 超过 5 分钟视为过期（用户可能已切走很久）。
     static func loadFreshHostBundleId(maxAge: TimeInterval = 300) -> String? {
         guard let defaults,
-              let bundleId = defaults.string(forKey: Keys.lastHostBundleId),
-              isValidHostBundleId(bundleId) else {
+              let bundleId = defaults.string(forKey: Keys.lastHostBundleId) else {
+            return nil
+        }
+        guard isValidHostBundleId(bundleId) else {
+            appendDebugLog("host bundleId stale invalid cleared value=\(bundleId)", defaults: defaults)
+            clearHostBundleId()
             return nil
         }
         let recordedAt = defaults.double(forKey: Keys.lastHostRecordedAt)
         guard recordedAt > 0,
               Date().timeIntervalSince1970 - recordedAt <= maxAge else {
+            appendDebugLog("host bundleId stale expired cleared value=\(bundleId)", defaults: defaults)
+            clearHostBundleId()
             return nil
         }
         return bundleId
+    }
+
+    @discardableResult
+    static func beginHostAppLaunchAttempt() -> Bool {
+        guard let defaults else { return false }
+        defaults.removeObject(forKey: Keys.lastHostBundleId)
+        defaults.removeObject(forKey: Keys.lastHostRecordedAt)
+        defaults.removeObject(forKey: Keys.lastHostPID)
+        defaults.removeObject(forKey: Keys.lastHostPIDRecordedAt)
+        defaults.removeObject(forKey: Keys.lastReturnDiagnostics)
+        defaults.removeObject(forKey: Keys.lastReturnDiagnosticsAt)
+        defaults.synchronize()
+        appendDebugLog("host launch state reset", defaults: defaults)
+        return true
     }
 
     @discardableResult
@@ -603,6 +645,10 @@ enum ShuoshuoSharedStore {
         guard pid > 1,
               recordedAt > 0,
               Date().timeIntervalSince1970 - recordedAt <= maxAge else {
+            if pid > 1 {
+                appendDebugLog("host pid stale expired cleared value=\(pid)", defaults: defaults)
+                clearHostBundleId()
+            }
             return nil
         }
         return Int32(pid)

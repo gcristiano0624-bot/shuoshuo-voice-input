@@ -1,10 +1,10 @@
 # 说说
 
-版本：`v1.34` / build `35`
+版本：`v2.1` / build `39`
 
 说说是一个 iOS AI 语音输入法原型，目标是复刻 Typeless/豆包输入法一类的核心体验：用户自然说出大段内容后，系统将语音转写、清洗、归纳，并输出可直接发送的消息、邮件或笔记。
 
-当前版本包含主 App、“说说” Keyboard Extension、Live Activity/灵动岛状态和 PiP 驻留实验路径。键盘点击录音时会尝试拉起主 App 准备“免跳转语音待机”，同时记录可用的宿主进程号；主 App 会先尝试 PID 反查宿主并直接回跳，真正录音由键盘重新出现在输入框后触发。iOS 是否能从主 App 自动返回原宿主输入框仍受系统限制，详见 `docs/KNOWN_ISSUES.md`。
+当前版本包含主 App、“说说” Keyboard Extension、Live Activity/灵动岛状态和 PiP 驻留实验路径。键盘点击录音时会尝试拉起主 App 准备“免跳转待机”，同时按飞书技术文档建议采集宿主线索：优先尝试 `_hostBundleID` / `__hostBundleIdentifier` 这类运行时字段，其次尝试 audit token 签名/entitlement、宿主 PID、PID 进程名映射。主 App 会基于 `VoiceSession` 和白名单 URL scheme 尝试回跳；如果没有识别到可回跳宿主，会保留在说说并记录原因，不再把回桌面作为直接方案兜底。iOS 是否能从主 App 自动返回原宿主输入框仍受系统限制，详见 `docs/KNOWN_ISSUES.md`。
 
 ## 核心能力
 
@@ -21,7 +21,7 @@
 - 用量统计：本地记录日/周/月使用次数、字数、时长、连续天数与近 7 天趋势，不上传云端。
 - 调试日志：默认隐藏，保留最近 7 天，可复制或分享，用于定位录音、ASR 与 LLM 链路问题。
 - 失败恢复：识别失败后保留录音，可从首页重新识别；最近 20 条结果可在设置中恢复。
-- 返回宿主诊断：键盘会记录可见的宿主运行时信息和 `_hostPID`，主 App 会尝试 PID 到 bundle id 的回跳路径并记录完整结果。
+- 返回宿主诊断：键盘会记录 `_hostBundleID` / audit token / `_hostPID` / PID 进程名等宿主线索，主 App 会尝试 session、PID bundle、PID process name 到白名单 scheme 的回跳路径并记录完整结果。
 - 强触觉交互：录音开始/结束使用不同的双段反馈；删除、连续删除与上滑清空各有清晰可辨的触觉节奏。
 - 强录音态：键盘与主 App 统一显示红色 `REC`、等宽计时、实时波形、呼吸光晕和明确停止符号。
 - 键盘快捷操作：麦克风下方提供“发送”，删除键下方提供独立换行键；不显示 `@` 按钮。
@@ -55,7 +55,7 @@ open Shuoshuo.xcodeproj
 | 转写 | `Sources/Transcribe/` | DoubaoStreamingASRTranscriber / XiaomiMiMoASRTranscriber | Apple/Whisper/OpenAI-compatible 旧类仍在源码中，但设置页不再暴露 |
 | 归纳 | `Sources/Polish/` | OnDevicePolisher / ShuoshuoCloudPipeline | 端侧兜底 + 云端 Quick/Pro 编排 |
 | 编排 | `Sources/App/DictationViewModel.swift` | 录音、转写、润色、保存共享结果 | 键盘触发入口在这里转入主流程 |
-| 主界面 | `Sources/Views/ContentView.swift` | 设置、录音、免跳转语音待机、回宿主策略 | 待机当前是后台任务 + 轮询，不再用静音音频 |
+| 主界面 | `Sources/Views/ContentView.swift` | 设置、录音、免跳转待机、回宿主策略 | 待机当前是后台任务 + 轮询，不再用静音音频 |
 | 键盘扩展 | `KeyboardExtension/` | 状态展示、请求写入、自动插入 | 键盘内不直接录音 |
 
 ## 键盘扩展
@@ -71,7 +71,7 @@ open Shuoshuo.xcodeproj
 
 - iOS 第三方键盘扩展不能访问麦克风，因此录音/ASR/LLM 仍由主 App 执行。
 - 不能直接嵌入 iOS 系统英文/拼音键盘，只能提供切换入口。
-- 当前通过 `shuoshuo://record?autoStart=1`、responder-chain、`UIApplication.openURL` runtime 和 `extensionContext.open` 多路径尝试唤起主 App；回跳侧会尝试 session 候选、PID 反查和系统导航兜底，但 iOS 不保证第三方键盘能自动返回原宿主 App。
+- 当前通过 `shuoshuo://record?autoStart=1`、responder-chain、`UIApplication.openURL` runtime 和 `extensionContext.open` 多路径尝试唤起主 App；回跳侧会尝试 session 候选、KVC 宿主 bundle、audit token、PID 反查、PID 进程名映射和白名单 scheme，但 iOS 不保证第三方键盘能自动返回原宿主 App。
 - 真机调试需要在系统设置中启用“说说”键盘并打开“允许完全访问”。
 
 ## 云端模型配置
@@ -99,7 +99,7 @@ open Shuoshuo.xcodeproj
 - [x] 阶段 1.5：豆包/MiMo ASR 配置与基础接入。
 - [x] 阶段 1.6：键盘 UX 升级（录音实时波纹、强震动、UI 精简、App 不自动启麦）。
 - [x] 阶段 1.7：品牌迁移为“说说”、配置导入导出、个人词典入口、回键盘后自动录音状态机。
-- [ ] 阶段 2：继续验证 iOS 自动返回宿主输入框能力，必要时确定替代 UX；优化 ASR+LLM 链路速度。
+- [ ] 阶段 2：继续验证飞书方案中的宿主识别与白名单 scheme 回跳能力；优化 ASR+LLM 链路速度。
 - [ ] 阶段 3：按 App 调语气 / 翻译 / 选中文本语音编辑。
 
 ## 文档
@@ -116,8 +116,8 @@ open Shuoshuo.xcodeproj
 
 ```bash
 xcrun --sdk macosx swiftc tests/AudioWriterRegressionTests.swift Sources/Audio/PCM16AudioWriter.swift Sources/Audio/AudioStandbyRecoveryPolicy.swift Sources/Shared/InteractionFeedback.swift Sources/Shared/DeleteGestureStateMachine.swift Sources/Shared/KeyboardTextCommand.swift Sources/Shared/RecordingRequestTracker.swift Sources/Shared/ShuoshuoSharedStore.swift Sources/Shared/HostAppReturner.swift Sources/Shared/VoiceSession.swift Sources/Recovery/DictationRecoveryStore.swift -o /tmp/shuoshuo-regression-tests && /tmp/shuoshuo-regression-tests
-xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -destination 'generic/platform=iOS Simulator' build -quiet
+xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -destination 'generic/platform=iOS' -configuration Debug build
 xcodebuild -project Shuoshuo.xcodeproj -scheme Shuoshuo -configuration Debug -destination 'id=C435F99D-3A2D-5916-9325-3365E6B875E5' -derivedDataPath build/DerivedData build
 ```
 
-PCM、待机恢复、配置导入导出、键盘 openURL 兜底、回键盘后自动录音等回归测试通过；真机 Debug 构建和安装已通过（`HUGO's iPhone Pro Max`）。产品目标里的“系统自动返回原宿主输入框”仍需继续真机验证。
+PCM、待机恢复、配置导入导出、键盘 openURL 兜底、回键盘后自动录音、KVC 宿主识别、audit token 诊断、PID 进程名映射等回归测试通过；真机 Debug 构建和安装已通过（`HUGO's iPhone Pro Max`）。产品目标里的“系统自动返回原宿主输入框”仍需继续真机验证。

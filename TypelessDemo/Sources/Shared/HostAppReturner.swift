@@ -5,6 +5,9 @@ import ObjectiveC.runtime
 @_silgen_name("proc_pidpath")
 private func shuoshuo_proc_pidpath(_ pid: Int32, _ buffer: UnsafeMutableRawPointer!, _ bufferSize: UInt32) -> Int32
 
+@_silgen_name("proc_name")
+private func shuoshuo_proc_name(_ pid: Int32, _ buffer: UnsafeMutableRawPointer!, _ bufferSize: UInt32) -> Int32
+
 /// 拉回前台 App 的工具集。
 ///
 /// 优先使用 `LSApplicationWorkspace` 私用 API 直接把指定 bundleId 的 app 拉到前台。
@@ -46,16 +49,16 @@ enum HostAppReturner {
     static func bringToFront(bundleId: String) -> Bool {
         guard isValidBundleId(bundleId) else { return false }
         guard isLikelySafeToOpen(bundleId: bundleId) else {
-            ShuoshuoSharedStore.appendDebugLog("bringToFront rejected unsafe bundleId=\(bundleId)")
+            ShuoshuoSharedStore.appendReturnDiagnostics("bringToFront rejected unsafe bundleId=\(bundleId)")
             return false
         }
 
         guard let workspace = lsApplicationWorkspace() else {
-            ShuoshuoSharedStore.appendDebugLog("return lsworkspace class unavailable")
+            ShuoshuoSharedStore.appendReturnDiagnostics("return lsworkspace class unavailable")
             return false
         }
 
-        ShuoshuoSharedStore.appendDebugLog("bringToFront attempting bundleId=\(bundleId)")
+        ShuoshuoSharedStore.appendReturnDiagnostics("bringToFront attempting bundleId=\(bundleId)")
 
         // 尝试 openApplicationWithBundleID:
         if workspace.responds(to: NSSelectorFromString("openApplicationWithBundleID:")) {
@@ -64,7 +67,7 @@ enum HostAppReturner {
             typealias OpenFunc = @convention(c) (AnyObject, Selector, NSString) -> Bool
             let openFunc = unsafeBitCast(implementation, to: OpenFunc.self)
             let success = openFunc(workspace, selector, bundleId as NSString)
-            ShuoshuoSharedStore.appendDebugLog("bringToFront openApplicationWithBundleID=\(bundleId) returned=\(success)")
+            ShuoshuoSharedStore.appendReturnDiagnostics("bringToFront openApplicationWithBundleID=\(bundleId) returned=\(success)")
             if success {
                 return true
             }
@@ -77,13 +80,13 @@ enum HostAppReturner {
             typealias OpenAppFunc = @convention(c) (AnyObject, Selector, NSObject) -> Bool
             let openFunc = unsafeBitCast(implementation, to: OpenAppFunc.self)
             let success = openFunc(workspace, selector, app)
-            ShuoshuoSharedStore.appendDebugLog("bringToFront openApplication=\(bundleId) returned=\(success)")
+            ShuoshuoSharedStore.appendReturnDiagnostics("bringToFront openApplication=\(bundleId) returned=\(success)")
             if success {
                 return true
             }
         }
 
-        ShuoshuoSharedStore.appendDebugLog("bringToFront failed bundleId=\(bundleId)")
+        ShuoshuoSharedStore.appendReturnDiagnostics("bringToFront failed bundleId=\(bundleId)")
         return false
     }
 
@@ -94,27 +97,27 @@ enum HostAppReturner {
     @discardableResult
     static func performSystemNavigationBackAction() -> Bool {
         guard let application = sharedApplicationObject() else {
-            ShuoshuoSharedStore.appendDebugLog("system navigation skipped UIApplication unavailable")
+            ShuoshuoSharedStore.appendReturnDiagnostics("system navigation skipped UIApplication unavailable")
             return false
         }
 
         guard let action = systemNavigationAction(from: application) else {
-            ShuoshuoSharedStore.appendDebugLog("system navigation action unavailable")
+            ShuoshuoSharedStore.appendReturnDiagnostics("system navigation action unavailable")
             return false
         }
 
-        ShuoshuoSharedStore.appendDebugLog("system navigation action class=\(type(of: action))")
+        ShuoshuoSharedStore.appendReturnDiagnostics("system navigation action class=\(type(of: action))")
 
         guard let destination = firstSystemNavigationDestination(from: action) else {
-            ShuoshuoSharedStore.appendDebugLog("system navigation destination unavailable")
+            ShuoshuoSharedStore.appendReturnDiagnostics("system navigation destination unavailable")
             return false
         }
 
-        ShuoshuoSharedStore.appendDebugLog("system navigation destination class=\(type(of: destination))")
+        ShuoshuoSharedStore.appendReturnDiagnostics("system navigation destination class=\(type(of: destination))")
 
         let selector = NSSelectorFromString("sendResponseForDestination:")
         guard action.responds(to: selector) else {
-            ShuoshuoSharedStore.appendDebugLog("system navigation sendResponse unavailable")
+            ShuoshuoSharedStore.appendReturnDiagnostics("system navigation sendResponse unavailable")
             return false
         }
 
@@ -122,7 +125,7 @@ enum HostAppReturner {
         typealias SendResponseFunc = @convention(c) (AnyObject, Selector, AnyObject) -> Void
         let sendResponse = unsafeBitCast(implementation, to: SendResponseFunc.self)
         sendResponse(action, selector, destination)
-        ShuoshuoSharedStore.appendDebugLog("system navigation sendResponse requested")
+        ShuoshuoSharedStore.appendReturnDiagnostics("system navigation sendResponse requested")
         return true
     }
 
@@ -202,15 +205,32 @@ enum HostAppReturner {
     static func bundleIdentifier(forProcessId pid: Int32) -> String? {
         guard pid > 1 else { return nil }
         if let bundleId = bundleIdentifierFromRunningApplications(pid: pid) {
-            ShuoshuoSharedStore.appendDebugLog("pid resolve runningApplications pid=\(pid) bundleId=\(bundleId)")
+            ShuoshuoSharedStore.appendReturnDiagnostics("pid resolve runningApplications pid=\(pid) bundleId=\(bundleId)")
             return bundleId
         }
         if let bundleId = bundleIdentifierFromProcessPath(pid: pid) {
-            ShuoshuoSharedStore.appendDebugLog("pid resolve proc_pidpath pid=\(pid) bundleId=\(bundleId)")
+            ShuoshuoSharedStore.appendReturnDiagnostics("pid resolve proc_pidpath pid=\(pid) bundleId=\(bundleId)")
             return bundleId
         }
-        ShuoshuoSharedStore.appendDebugLog("pid resolve failed pid=\(pid)")
+        ShuoshuoSharedStore.appendReturnDiagnostics("pid resolve failed pid=\(pid)")
         return nil
+    }
+
+    static func processName(forProcessId pid: Int32) -> String? {
+        guard pid > 1 else { return nil }
+        var buffer = [CChar](repeating: 0, count: 256)
+        let result = buffer.withUnsafeMutableBufferPointer { pointer -> Int32 in
+            guard let baseAddress = pointer.baseAddress else { return 0 }
+            return shuoshuo_proc_name(pid, UnsafeMutableRawPointer(baseAddress), UInt32(pointer.count))
+        }
+        guard result > 0 else {
+            ShuoshuoSharedStore.appendReturnDiagnostics("pid resolve proc_name unavailable pid=\(pid) result=\(result)")
+            return nil
+        }
+        let name = String(cString: buffer).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        ShuoshuoSharedStore.appendReturnDiagnostics("pid resolve proc_name pid=\(pid) name=\(name)")
+        return name
     }
 
     // MARK: - Private

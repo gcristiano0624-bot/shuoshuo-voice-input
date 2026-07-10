@@ -135,7 +135,7 @@ struct SettingsView: View {
 
                 Section {
                     Picker("方案", selection: $settings.voiceStandbyLaunchMode) {
-                        ForEach(VoiceStandbyLaunchMode.allCases) { mode in
+                        ForEach(VoiceStandbyLaunchMode.visibleCases) { mode in
                             Text(mode.displayName).tag(mode)
                         }
                     }

@@ -29,26 +29,56 @@ struct AppSettingsBackup: Codable, Equatable {
 }
 
 enum VoiceStandbyLaunchMode: String, CaseIterable, Identifiable {
+    case backgroundStandby
     case returnToHost
     case floatingOverlay
 
     var id: String { rawValue }
 
-    var displayName: String {
+    static let visibleCases: [VoiceStandbyLaunchMode] = [
+        .backgroundStandby,
+        .floatingOverlay
+    ]
+
+    var persistedValue: String {
         switch self {
         case .returnToHost:
-            return "返回宿主 App"
+            return VoiceStandbyLaunchMode.backgroundStandby.rawValue
+        case .backgroundStandby, .floatingOverlay:
+            return rawValue
+        }
+    }
+
+    static func normalized(rawValue: String?) -> VoiceStandbyLaunchMode {
+        guard let rawValue else { return .backgroundStandby }
+        let mode = VoiceStandbyLaunchMode(rawValue: rawValue) ?? .backgroundStandby
+        switch mode {
+        case .returnToHost:
+            return .backgroundStandby
+        case .backgroundStandby, .floatingOverlay:
+            return mode
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .backgroundStandby:
+            return "免跳转待机"
+        case .returnToHost:
+            return "免跳转待机"
         case .floatingOverlay:
-            return "浮层保活"
+            return "浮层保活实验"
         }
     }
 
     var detail: String {
         switch self {
+        case .backgroundStandby:
+            return "主 App 开启后台语音待机后，会先尝试自动回到原输入框；若 iOS 无法识别宿主 App，则停留在说说并提示手动切回。"
         case .returnToHost:
-            return "像豆包输入法一样，主 App 准备好待机后尝试直接回到原输入框。失败时不切到桌面。"
+            return "主 App 开启后台语音待机后，会先尝试自动回到原输入框；若 iOS 无法识别宿主 App，则停留在说说并提示手动切回。"
         case .floatingOverlay:
-            return "通过 PiP 浮层保持主 App 后台待机，适合单独验证浮层保活方案。"
+            return "实验方案：通过 PiP 浮层保持主 App 后台待机，适合单独验证浮层保活。"
         }
     }
 }
@@ -136,7 +166,7 @@ final class AppSettings: ObservableObject {
         self.mimoBaseURL = defaults.string(forKey: Keys.mimoBaseURL) ?? "https://api.xiaomimimo.com/v1"
         self.mimoAPIKey = defaults.string(forKey: Keys.mimoAPIKey) ?? ""
         self.mimoLanguage = ASRLanguage(rawValue: defaults.string(forKey: Keys.mimoLanguage) ?? "") ?? .zh
-        self.voiceStandbyLaunchMode = VoiceStandbyLaunchMode(rawValue: defaults.string(forKey: Keys.voiceStandbyLaunchMode) ?? "") ?? .returnToHost
+        self.voiceStandbyLaunchMode = VoiceStandbyLaunchMode.normalized(rawValue: defaults.string(forKey: Keys.voiceStandbyLaunchMode))
 
         setupPersistence()
     }
@@ -229,7 +259,7 @@ final class AppSettings: ObservableObject {
             .store(in: &cancellables)
 
         $voiceStandbyLaunchMode
-            .sink { [weak self] in self?.defaults.set($0.rawValue, forKey: Keys.voiceStandbyLaunchMode) }
+            .sink { [weak self] in self?.defaults.set($0.persistedValue, forKey: Keys.voiceStandbyLaunchMode) }
             .store(in: &cancellables)
     }
 
@@ -296,7 +326,7 @@ final class AppSettings: ObservableObject {
         mimoBaseURL = backup.mimoBaseURL
         mimoAPIKey = backup.mimoAPIKey
         mimoLanguage = ASRLanguage(rawValue: backup.mimoLanguage) ?? .zh
-        voiceStandbyLaunchMode = VoiceStandbyLaunchMode(rawValue: backup.voiceStandbyLaunchMode ?? "") ?? .returnToHost
+        voiceStandbyLaunchMode = VoiceStandbyLaunchMode.normalized(rawValue: backup.voiceStandbyLaunchMode)
     }
 
     func makePolisher() -> Polisher {

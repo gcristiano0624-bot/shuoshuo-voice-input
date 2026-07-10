@@ -152,12 +152,22 @@ final class KeyboardViewController: UIInputViewController {
 
         // 在打开主 App 之前，通过 LSApplicationWorkspace 获取当前前台宿主的 bundleId
         // 主 App 待机就绪后需要用这个 bundleId 返回到宿主
+        ShuoshuoSharedStore.beginHostAppLaunchAttempt()
         detectedHostPID = nil
         var detectedHostKey: String?
         if let hostBundleId = currentForegroundHostBundleId() {
             ShuoshuoSharedStore.recordHostBundleId(hostBundleId)
             detectedHostKey = ReturnTargetResolver.hostKey(forBundleId: hostBundleId)
             ShuoshuoSharedStore.appendDebugLog("keyboard recorded host bundleId=\(hostBundleId) hostKey=\(detectedHostKey ?? "nil")")
+        } else if let hostPID = detectedHostPID,
+                  let hostBundleId = HostAppReturner.bundleIdentifier(forProcessId: hostPID) {
+            ShuoshuoSharedStore.recordHostBundleId(hostBundleId)
+            detectedHostKey = ReturnTargetResolver.hostKey(forBundleId: hostBundleId)
+            ShuoshuoSharedStore.appendDebugLog("keyboard resolved host PID=\(hostPID) bundleId=\(hostBundleId) hostKey=\(detectedHostKey ?? "nil")")
+        } else if let hostPID = detectedHostPID,
+                  let processName = HostAppReturner.processName(forProcessId: hostPID) {
+            detectedHostKey = ReturnTargetResolver.hostKey(forProcessName: processName)
+            ShuoshuoSharedStore.appendDebugLog("keyboard resolved host PID=\(hostPID) processName=\(processName) hostKey=\(detectedHostKey ?? "nil")")
         } else {
             ShuoshuoSharedStore.appendDebugLog("keyboard could not detect host bundleId")
         }
@@ -393,6 +403,11 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
+        if let bundleId = hostBundleIdFromAuditToken(in: roots, excluding: excludedBundleIds) {
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken host bundleId=\(bundleId)")
+            return bundleId
+        }
+
         if let application = sharedApplicationObject(),
            let bundleId = extractHostBundleId(
             from: application,
@@ -404,6 +419,97 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         ShuoshuoSharedStore.appendDebugLog("keyboard runtime host bundleId unavailable")
+        return nil
+    }
+
+    private func hostBundleIdFromAuditToken(
+        in roots: [(source: String, object: NSObject)],
+        excluding excludedBundleIds: Set<String>
+    ) -> String? {
+        var visited = Set<ObjectIdentifier>()
+        for root in roots {
+            if let bundleId = extractHostBundleIdFromAuditToken(
+                from: root.object,
+                source: root.source,
+                excluding: excludedBundleIds,
+                visited: &visited
+            ) {
+                return bundleId
+            }
+        }
+        return nil
+    }
+
+    private func extractHostBundleIdFromAuditToken(
+        from object: NSObject,
+        source: String,
+        excluding excludedBundleIds: Set<String>,
+        depth: Int = 0,
+        visited: inout Set<ObjectIdentifier>
+    ) -> String? {
+        let identifier = ObjectIdentifier(object)
+        guard !visited.contains(identifier), depth <= 3 else { return nil }
+        visited.insert(identifier)
+
+        for (name, token) in auditTokenIvarValues(from: object).prefix(4) {
+            let tokenSource = "\(source).ivar:\(name)"
+            guard let signingIdentifier = applicationIdentifier(fromAuditToken: token) else {
+                ShuoshuoSharedStore.appendDebugLog("keyboard auditToken appId unavailable source=\(tokenSource)")
+                continue
+            }
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken appId=\(signingIdentifier) source=\(tokenSource)")
+            if isAcceptableHostBundleId(signingIdentifier, excluding: excludedBundleIds) {
+                return signingIdentifier
+            }
+        }
+
+        let nestedSelectorNames = [
+            "hostApplication",
+            "_hostApplication",
+            "clientApplicationInfo",
+            "_clientApplicationInfo",
+            "applicationInfo",
+            "_applicationInfo",
+            "context",
+            "_context",
+            "extensionContext",
+            "_extensionContext",
+            "inputItems",
+            "_inputItems",
+            "serviceConnection",
+            "_serviceConnection",
+            "session",
+            "_session",
+            "configuration",
+            "_configuration"
+        ]
+        for selectorName in nestedSelectorNames {
+            guard let value = objectValue(from: object, selectorName: selectorName) else { continue }
+            for nested in nestedObjects(from: value).prefix(6) {
+                if let bundleId = extractHostBundleIdFromAuditToken(
+                    from: nested,
+                    source: "\(source).\(selectorName)",
+                    excluding: excludedBundleIds,
+                    depth: depth + 1,
+                    visited: &visited
+                ) {
+                    return bundleId
+                }
+            }
+        }
+
+        for (name, nested) in objectIvarChildren(from: object).prefix(8) {
+            if let bundleId = extractHostBundleIdFromAuditToken(
+                from: nested,
+                source: "\(source).ivar:\(name)",
+                excluding: excludedBundleIds,
+                depth: depth + 1,
+                visited: &visited
+            ) {
+                return bundleId
+            }
+        }
+
         return nil
     }
 
@@ -470,8 +576,12 @@ final class KeyboardViewController: UIInputViewController {
             "_containingBundleIdentifier",
             "bundleID",
             "_bundleID",
+            "hostBundleID",
+            "_hostBundleID",
+            "__hostBundleID",
             "hostBundleIdentifier",
             "_hostBundleIdentifier",
+            "__hostBundleIdentifier",
             "hostApplicationBundleIdentifier",
             "_hostApplicationBundleIdentifier",
             "applicationBundleID",
@@ -479,6 +589,17 @@ final class KeyboardViewController: UIInputViewController {
             "bundleIDString",
             "_bundleIDString"
         ]
+
+        for (key, value) in kvcHostIdentifierValues(from: object, candidateKeys: directSelectorNames) {
+            if let bundleId = normalizedBundleIdentifier(from: value as AnyObject),
+               isAcceptableHostBundleId(bundleId, excluding: excludedBundleIds) {
+                ShuoshuoSharedStore.appendDebugLog("keyboard host bundleId=\(bundleId) source=\(source).kvc:\(key)")
+                return bundleId
+            }
+            if shouldLogHostIvarValue(key), let debugValue = debugString(from: value as AnyObject) {
+                ShuoshuoSharedStore.appendDebugLog("keyboard host kvc candidate source=\(source).kvc:\(key) value=\(debugValue)")
+            }
+        }
 
         for selectorName in directSelectorNames {
             guard let value = objectValue(from: object, selectorName: selectorName) else { continue }
@@ -604,6 +725,27 @@ final class KeyboardViewController: UIInputViewController {
         return nil
     }
 
+    private func kvcHostIdentifierValues(from object: NSObject, candidateKeys: [String]) -> [(key: String, value: Any)] {
+        var count: UInt32 = 0
+        guard let ivars = class_copyIvarList(object_getClass(object), &count) else { return [] }
+        defer { free(ivars) }
+
+        var ivarNames = Set<String>()
+        for index in 0..<Int(count) {
+            guard let rawName = ivar_getName(ivars[index]) else { continue }
+            ivarNames.insert(String(cString: rawName))
+        }
+
+        var values: [(String, Any)] = []
+        for key in candidateKeys where ivarNames.contains(key) || ivarNames.contains("_\(key)") {
+            guard shouldLogHostIvarValue(key) else { continue }
+            if let value = object.value(forKey: key) {
+                values.append((key, value))
+            }
+        }
+        return values
+    }
+
     private func objectValue(from object: NSObject, selectorName: String) -> AnyObject? {
         let selector = NSSelectorFromString(selectorName)
         guard object.responds(to: selector),
@@ -712,6 +854,130 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         return values
+    }
+
+    private func auditTokenIvarValues(from object: NSObject) -> [(name: String, token: audit_token_t)] {
+        var count: UInt32 = 0
+        guard let ivars = class_copyIvarList(object_getClass(object), &count) else { return [] }
+        defer { free(ivars) }
+
+        let objectPointer = Unmanaged.passUnretained(object).toOpaque()
+        var values: [(String, audit_token_t)] = []
+        for index in 0..<Int(count) {
+            let ivar = ivars[index]
+            guard let rawName = ivar_getName(ivar),
+                  let rawEncoding = ivar_getTypeEncoding(ivar) else {
+                continue
+            }
+            let name = String(cString: rawName)
+            let encoding = String(cString: rawEncoding)
+            guard name.lowercased().contains("audittoken") ||
+                    encoding.lowercased().contains("audit_token") ||
+                    encoding.lowercased().contains("audittoken") else {
+                continue
+            }
+            let address = objectPointer.advanced(by: ivar_getOffset(ivar))
+            var token = audit_token_t()
+            withUnsafeMutableBytes(of: &token) { tokenBytes in
+                let sourceBytes = UnsafeRawBufferPointer(start: address, count: tokenBytes.count)
+                tokenBytes.copyBytes(from: sourceBytes)
+            }
+            guard !isZeroAuditToken(token) else {
+                ShuoshuoSharedStore.appendDebugLog("keyboard auditToken zero source=ivar:\(name) encoding=\(encoding)")
+                continue
+            }
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken captured source=ivar:\(name) encoding=\(encoding)")
+            values.append((name, token))
+        }
+        return values
+    }
+
+    private func isZeroAuditToken(_ token: audit_token_t) -> Bool {
+        withUnsafeBytes(of: token) { bytes in
+            !bytes.contains { $0 != 0 }
+        }
+    }
+
+    private func applicationIdentifier(fromAuditToken token: audit_token_t) -> String? {
+        guard let handle = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW) else {
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken Security dlopen failed")
+            return nil
+        }
+        defer { dlclose(handle) }
+
+        guard let createSymbol = dlsym(handle, "SecTaskCreateWithAuditToken") else {
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken SecTaskCreateWithAuditToken unavailable")
+            return nil
+        }
+        guard let copySymbol = dlsym(handle, "SecTaskCopySigningIdentifier") else {
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken SecTaskCopySigningIdentifier unavailable")
+            return nil
+        }
+        guard let entitlementSymbol = dlsym(handle, "SecTaskCopyValueForEntitlement") else {
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken SecTaskCopyValueForEntitlement unavailable")
+            return nil
+        }
+
+        typealias CreateTask = @convention(c) (CFAllocator?, audit_token_t) -> Unmanaged<AnyObject>?
+        typealias CopySigningIdentifier = @convention(c) (AnyObject, CFDictionary?) -> Unmanaged<CFString>?
+        typealias CopyValueForEntitlement = @convention(c) (AnyObject, CFString, UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Unmanaged<AnyObject>?
+        let createTask = unsafeBitCast(createSymbol, to: CreateTask.self)
+        let copySigningIdentifier = unsafeBitCast(copySymbol, to: CopySigningIdentifier.self)
+        let copyValueForEntitlement = unsafeBitCast(entitlementSymbol, to: CopyValueForEntitlement.self)
+        guard let task = createTask(kCFAllocatorDefault, token)?.takeRetainedValue() else {
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken SecTaskCreateWithAuditToken returned nil")
+            return nil
+        }
+
+        if let signingIdentifier = copySigningIdentifier(task, nil)?.takeRetainedValue() as String? {
+            let normalized = signingIdentifier.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+            if !normalized.isEmpty {
+                ShuoshuoSharedStore.appendDebugLog("keyboard auditToken signingIdentifier=\(normalized)")
+                return normalized
+            }
+        } else {
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken signingIdentifier nil")
+        }
+
+        let entitlementKeys = [
+            "application-identifier",
+            "com.apple.application-identifier"
+        ]
+        for key in entitlementKeys {
+            var error: Unmanaged<CFError>?
+            guard let value = copyValueForEntitlement(task, key as CFString, &error)?.takeRetainedValue() else {
+                if let errorDescription = error?.takeRetainedValue().localizedDescription {
+                    ShuoshuoSharedStore.appendDebugLog("keyboard auditToken entitlement \(key) nil error=\(errorDescription)")
+                } else {
+                    ShuoshuoSharedStore.appendDebugLog("keyboard auditToken entitlement \(key) nil")
+                }
+                continue
+            }
+            guard let rawIdentifier = value as? String else {
+                ShuoshuoSharedStore.appendDebugLog("keyboard auditToken entitlement \(key) type=\(type(of: value))")
+                continue
+            }
+            if let bundleId = bundleIdentifier(fromApplicationIdentifier: rawIdentifier) {
+                ShuoshuoSharedStore.appendDebugLog("keyboard auditToken entitlement \(key)=\(rawIdentifier) bundleId=\(bundleId)")
+                return bundleId
+            }
+            ShuoshuoSharedStore.appendDebugLog("keyboard auditToken entitlement \(key) unusable=\(rawIdentifier)")
+        }
+
+        return nil
+    }
+
+    private func bundleIdentifier(fromApplicationIdentifier identifier: String) -> String? {
+        let normalized = identifier.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return nil }
+        if normalized.hasPrefix("com.") || normalized.hasPrefix("net.") || normalized.hasPrefix("org.") {
+            return normalized
+        }
+        guard let dot = normalized.firstIndex(of: ".") else { return nil }
+        let bundleStart = normalized.index(after: dot)
+        guard bundleStart < normalized.endIndex else { return nil }
+        let bundleId = String(normalized[bundleStart...])
+        return bundleId.contains(".") ? bundleId : nil
     }
 
     private func shouldLogHostIvarValue(_ name: String) -> Bool {

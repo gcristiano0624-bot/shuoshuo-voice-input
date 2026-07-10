@@ -99,10 +99,18 @@ final class DoubaoStreamingASRTranscriber: StreamingTranscriber {
                     let frame = try DoubaoBinaryFrame.parse(data)
                     let payloadPreview = String(data: frame.payload.prefix(300), encoding: .utf8)
                         ?? "<binary \(frame.payload.count)B>"
-                    ShuoshuoSharedStore.appendDebugLog(
-                        "doubao asr frame#\(frameCount) type=\(frame.messageType) flags=\(frame.flags) " +
-                        "seq=\(frame.sequence ?? -1) isFinal=\(frame.isFinal) payload=\(payloadPreview)"
-                    )
+                    let extractedText = DoubaoResponseTextExtractor.extractText(from: frame.payload)
+                    let shouldLogFrame = frameCount <= 3 ||
+                        frameCount.isMultiple(of: 20) ||
+                        frame.isFinal ||
+                        frame.messageType == .error ||
+                        !(extractedText?.isEmpty ?? true)
+                    if shouldLogFrame {
+                        ShuoshuoSharedStore.appendDebugLog(
+                            "doubao asr frame#\(frameCount) type=\(frame.messageType) flags=\(frame.flags) " +
+                            "seq=\(frame.sequence ?? -1) isFinal=\(frame.isFinal) payload=\(payloadPreview)"
+                        )
+                    }
                     if frame.messageType == .error {
                         let detail = String(data: frame.payload, encoding: .utf8) ?? "未知错误"
                         throw TranscriberError.failed("豆包 ASR 服务端错误：\(detail)")
@@ -119,7 +127,7 @@ final class DoubaoStreamingASRTranscriber: StreamingTranscriber {
                         continue
                     }
                     consecutiveBadFrames = 0
-                    if let text = DoubaoResponseTextExtractor.extractText(from: frame.payload), !text.isEmpty {
+                    if let text = extractedText, !text.isEmpty {
                         latestText = text
                     }
                     if frame.isFinal {
